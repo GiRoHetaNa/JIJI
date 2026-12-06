@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>數值決策反應訓練器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       低彩度設計權杖 (Low-Saturation Design Tokens)
+       預設為「灰色 / 深色霧灰」；可切換為「暖紙 / 淺色霧灰」
+       避免純白 (#FFFFFF) 與純黑 (#000000)，減少長時間刷題的視覺疲勞
+       ========================================================================= */
+    :root {
+      --bg-app: #1b1e22;
+      --bg-surface: #23272c;
+      --bg-surface-elevated: #2a2f36;
+      --bg-pill: #2f353d;
+      --border-subtle: #363c45;
+      --border-strong: #4a525e;
+      --text-primary: #d8dce2;
+      --text-secondary: #969fa9;
+      --text-muted: #6e7782;
+
+      /* 降彩度語意色 */
+      --accent-blue: #7d96ad;     /* 霧藍灰：對照值與重點數值 */
+      --accent-sage: #7a9b86;     /* 霧鼠尾草綠：正確決策與降優 */
+      --accent-terracotta: #b07a72;/* 霧陶土灰紅：錯誤糾正提示 */
+      --accent-amber: #b3986b;    /* 霧暖沙色：高槓桿提醒 */
+
+      /* 安全區域變數 (iPhone 17 / Pixel 10 Chrome 狀態列與手勢列避讓) */
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    html[data-theme="paper"] {
+      --bg-app: #e7e4dd;
+      --bg-surface: #efede8;
+      --bg-surface-elevated: #f5f3ee;
+      --bg-pill: #dfdcd4;
+      --border-subtle: #cfc9be;
+      --border-strong: #b6afa2;
+      --text-primary: #2d3136;
+      --text-secondary: #5c626a;
+      --text-muted: #828890;
+
+      --accent-blue: #4e6b85;
+      --accent-sage: #4d735c;
+      --accent-terracotta: #96554c;
+      --accent-amber: #8a6d3b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior: none;
+    }
+
+    /* 鎖定 100dvh 並精準避開上下狀態列 / 動態島 / 手勢條 */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      width: 100%;
+      height: 100dvh;
+      padding-top: calc(var(--safe-top) + 10px);
+      padding-bottom: calc(var(--safe-bottom) + 10px);
+      padding-left: calc(var(--safe-left) + 14px);
+      padding-right: calc(var(--safe-right) + 14px);
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .surface-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.16s ease;
+    }
+
+    .surface-elevated {
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+    }
+
+    /* 高槓桿關鍵局 (ΔEV >= 5%) 的 3 次低彩度邊框微脈衝動畫
+       同時搭配 navigator.vibrate([75, 55, 75, 55, 75])，確保 iPhone 17 與 Pixel 10 皆有明確 3 拍提示 */
+    @keyframes triplePulseBorder {
+      0%, 100% {
+        border-color: var(--border-strong);
+        box-shadow: 0 0 0 0 rgba(125, 150, 173, 0);
+      }
+      14% {
+        border-color: var(--accent-blue);
+        box-shadow: 0 0 0 4px rgba(125, 150, 173, 0.22);
+      }
+      28% {
+        border-color: var(--border-strong);
+        box-shadow: 0 0 0 0 rgba(125, 150, 173, 0);
+      }
+      42% {
+        border-color: var(--accent-blue);
+        box-shadow: 0 0 0 4px rgba(125, 150, 173, 0.22);
+      }
+      56% {
+        border-color: var(--border-strong);
+        box-shadow: 0 0 0 0 rgba(125, 150, 173, 0);
+      }
+      70% {
+        border-color: var(--accent-blue);
+        box-shadow: 0 0 0 4px rgba(125, 150, 173, 0.22);
+      }
+      84% {
+        border-color: var(--border-strong);
+        box-shadow: 0 0 0 0 rgba(125, 150, 173, 0);
+      }
+    }
+
+    .triple-pulse-active {
+      animation: triplePulseBorder 1.35s ease-in-out 1;
+    }
+
+    /* 底部大拇指 5 鍵：補 / 停 / 倍 / 拆 / 退 */
+    .action-btn {
+      touch-action: manipulation;
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      border-radius: 14px;
+      transition: transform 0.08s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+    }
+
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.95);
+      background-color: var(--bg-pill);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.34;
+      cursor: not-allowed;
+    }
+
+    .action-btn.correct-flash {
+      background-color: rgba(122, 155, 134, 0.24);
+      border-color: var(--accent-sage);
+    }
+
+    .action-btn.wrong-flash {
+      background-color: rgba(176, 122, 114, 0.22);
+      border-color: var(--accent-terracotta);
+    }
+
+    /* 隱藏捲軸但保留 Modal 內部捲動能力 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 頂部狀態列：13 局循環進度、即時賭場優勢計量條、主題/震動/策略表開關 -->
+    <header class="shrink-0 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="roundBadge" class="px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums" style="background-color: var(--bg-pill); color: var(--text-primary);">
+            01 / 13
+          </span>
+          <select id="focusSelect" aria-label="訓練重點" class="px-2.5 py-1 rounded-lg text-xs font-medium outline-none truncate" style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-secondary);">
+            <option value="all">綜合實戰</option>
+            <option value="hard">硬牌邊界 (12-16)</option>
+            <option value="double_enhc">加倍與無暗牌避險</option>
+            <option value="soft">軟牌節奏 (A+2~7)</option>
+            <option value="pairs">對子分牌 (2-2~A-A)</option>
+            <option value="es10">對10提前投降 (ES10)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="cueToggleBtn" type="button" title="震動與提示音" class="px-2.5 py-1 rounded-lg text-xs font-medium tabular-nums" style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-secondary);">
+            震動:開
+          </button>
+          <button id="themeToggleBtn" type="button" title="切換深色霧灰 / 淺色暖紙" class="px-2.5 py-1 rounded-lg text-xs font-medium" style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-secondary);">
+            暖紙
+          </button>
+          <button id="guideBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium" style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--accent-blue);">
+            對照
+          </button>
+        </div>
+      </div>
+
+      <!-- 13 局進度細條 + 即時基準偏差儀表 -->
+      <div class="surface-card px-3 py-2">
+        <div class="flex items-center justify-between text-xs tabular-nums mb-1.5">
+          <div class="flex items-center gap-1.5">
+            <span style="color: var(--text-muted);">偏差指標</span>
+            <span id="houseEdgeVal" class="font-bold text-sm" style="color: var(--accent-sage);">0.27%</span>
+            <span class="text-[11px]" style="color: var(--text-muted);">(基準線 0.27%)</span>
+          </div>
+          <div class="flex items-center gap-2.5" style="color: var(--text-secondary);">
+            <span>連對 <strong id="comboVal" style="color: var(--text-primary);">0</strong></span>
+            <span><strong id="rtVal" style="color: var(--text-primary);">0.0</strong>s</span>
+          </div>
+        </div>
+
+        <!-- 優勢視覺量條：越靠左越貼近 0.27% 低優勢，偏高則向右延伸 -->
+        <div class="w-full h-1.5 rounded-full overflow-hidden mb-1.5" style="background-color: var(--bg-pill);">
+          <div id="edgeBarFill" class="h-full rounded-full transition-all duration-300" style="width: 18%; background-color: var(--accent-sage);"></div>
+        </div>
+
+        <!-- 13 局分段指示點 -->
+        <div id="roundDots" class="grid grid-cols-13 gap-1"></div>
+      </div>
+    </header>
+
+    <!-- 中央主訓練區：純數值資料卡片（對照值 ＋ 持有組合），無撲克牌/花色/賭桌元素 -->
+    <main class="flex-1 flex flex-col justify-center gap-3 my-2 min-h-0">
+      <!-- 上方：對照值 -->
+      <div id="refCard" class="surface-card p-4 text-center relative">
+        <div class="flex items-center justify-between text-[11px] mb-1">
+          <span style="color: var(--text-muted);">對照值 (單張起手 / 基準停點)</span>
+          <span id="leverageTag" class="px-2 py-0.5 rounded-md font-medium opacity-0 transition-opacity duration-200" style="background-color: rgba(125, 150, 173, 0.16); color: var(--accent-blue);">
+            高槓桿 (3次提示)
+          </span>
+        </div>
+        <div id="dealerValue" class="text-4xl font-bold tracking-tight tabular-nums py-1" style="color: var(--accent-blue);">
+          10
+        </div>
+      </div>
+
+      <!-- 下方：持有組合 -->
+      <div class="surface-card p-4">
+        <div class="flex items-center justify-between text-[11px] mb-2.5">
+          <span style="color: var(--text-muted);">持有組合</span>
+          <span id="handSummaryTag" class="px-2 py-0.5 rounded-md font-medium tabular-nums" style="background-color: var(--bg-pill); color: var(--text-secondary);">
+            硬 16 · 可拆
+          </span>
+        </div>
+
+        <div id="playerBlocks" class="grid grid-cols-2 gap-2.5">
+          <div class="surface-elevated py-4 rounded-xl text-center text-2xl font-bold tabular-nums">8</div>
+          <div class="surface-elevated py-4 rounded-xl text-center text-2xl font-bold tabular-nums">8</div>
+        </div>
+      </div>
+
+      <!-- 糾錯 / 策略解析提示區（低彩度、不刺眼，做錯時要求重選正確鍵） -->
+      <div id="feedbackBox" class="surface-elevated px-3.5 py-2.5 min-h-[54px] flex items-center justify-between gap-2 text-xs leading-relaxed">
+        <span id="feedbackText" style="color: var(--text-secondary);">
+          規則模式：單張對照、對 10 可提前退讓、軟值達 17 停點、拆後可加倍。
+        </span>
+        <span id="evDeltaBadge" class="shrink-0 font-semibold tabular-nums" style="color: var(--accent-blue);"></span>
+      </div>
+    </main>
+
+    <!-- 底部固定大拇指 5 鍵：補 / 停 / 倍 / 拆 / 退 -->
+    <footer class="shrink-0">
+      <div class="grid grid-cols-5 gap-2">
+        <button id="btn-H" data-action="H" type="button" class="action-btn py-3.5 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg font-bold leading-none">補</span>
+          <span class="text-[10px] tabular-nums" style="color: var(--text-muted);">H</span>
+        </button>
+        <button id="btn-S" data-action="S" type="button" class="action-btn py-3.5 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg font-bold leading-none">停</span>
+          <span class="text-[10px] tabular-nums" style="color: var(--text-muted);">S</span>
+        </button>
+        <button id="btn-D" data-action="D" type="button" class="action-btn py-3.5 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg font-bold leading-none">倍</span>
+          <span class="text-[10px] tabular-nums" style="color: var(--text-muted);">D</span>
+        </button>
+        <button id="btn-P" data-action="P" type="button" class="action-btn py-3.5 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg font-bold leading-none">拆</span>
+          <span class="text-[10px] tabular-nums" style="color: var(--text-muted);">P</span>
+        </button>
+        <button id="btn-R" data-action="R" type="button" class="action-btn py-3.5 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-lg font-bold leading-none">退</span>
+          <span class="text-[10px] tabular-nums" style="color: var(--text-muted);">R</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =========================================================================
+       13 局循環結算 Modal：顯示本輪賭場優勢、正確率、均速與「最佳降優 Top 5」
+       ========================================================================= -->
+  <div id="settlementModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background-color: rgba(15, 17, 20, 0.72);">
+    <div class="surface-card w-full max-w-md max-h-[86dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3.5 flex items-center justify-between" style="border-bottom: 1px solid var(--border-subtle);">
+        <div>
+          <div class="text-xs font-medium" style="color: var(--text-muted);">13 局循環結算</div>
+          <h2 class="text-base font-bold" style="color: var(--text-primary);">本輪偏差表現與最佳降優 Top 5</h2>
+        </div>
+        <span id="cycleNumberBadge" class="px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums" style="background-color: var(--bg-pill); color: var(--accent-blue);">
+          第 1 輪
+        </span>
+      </div>
+
+      <div class="p-4 overflow-y-auto no-scrollbar space-y-4 flex-1">
+        <!-- 核心指標三格 -->
+        <div class="grid grid-cols-3 gap-2 text-center tabular-nums">
+          <div class="surface-elevated p-2.5">
+            <div class="text-[11px]" style="color: var(--text-muted);">實測優勢</div>
+            <div id="settleEdge" class="text-base font-bold mt-0.5" style="color: var(--accent-sage);">0.27%</div>
+          </div>
+          <div class="surface-elevated p-2.5">
+            <div class="text-[11px]" style="color: var(--text-muted);">首選正確率</div>
+            <div id="settleAcc" class="text-base font-bold mt-0.5" style="color: var(--text-primary);">100%</div>
+          </div>
+          <div class="surface-elevated p-2.5">
+            <div class="text-[11px]" style="color: var(--text-muted);">平均反應</div>
+            <div id="settleRt" class="text-base font-bold mt-0.5" style="color: var(--text-primary);">1.2s</div>
+          </div>
+        </div>
+
+        <!-- 最佳降優 Top 5（僅列出貢獻最大的前 5 局） -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold" style="color: var(--text-primary);">最佳降優 Top 5（降低優勢 / 減少損失最多）</span>
+            <span class="text-[11px]" style="color: var(--text-muted);">依單局 EV 挽回排序</span>
+          </div>
+          <div id="top5List" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="p-3.5" style="border-top: 1px solid var(--border-subtle);">
+        <button id="nextCycleBtn" type="button" class="w-full py-3 rounded-xl text-sm font-bold transition-transform active:scale-[0.98]" style="background-color: var(--accent-blue); color: #15181c;">
+          開始下一輪 13 局
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       決策對照表 Modal：高亮度標記目前組合所屬的情境，輔助記憶
+       ========================================================================= -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background-color: rgba(15, 17, 20, 0.72);">
+    <div class="surface-card w-full max-w-lg max-h-[86dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 flex items-center justify-between" style="border-bottom: 1px solid var(--border-subtle);">
+        <div>
+          <h2 class="text-sm font-bold" style="color: var(--text-primary);">決策對照參考（單張起手 + 對10提前退讓 + 拆後加倍）</h2>
+          <p class="text-[11px]" style="color: var(--text-muted);">補=擴增 · 停=鎖定 · 倍=加倍 · 拆=分組 · 退=提前退讓</p>
+        </div>
+        <button id="closeGuideBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold" style="background-color: var(--bg-pill); color: var(--text-primary);">
+          關閉
+        </button>
+      </div>
+      <div id="guideContent" class="p-3.5 overflow-y-auto no-scrollbar space-y-3 text-xs tabular-nums flex-1"></div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 數值決策策略與期望差值 (ΔEV) 引擎
+     * 規則重點：
+     * - 單張起手規則：對照值僅先呈現一項數值，完成操作後才展開後續對照。
+     *   因此 11 對照 10 或 A 時不加倍（避免對照值後續形成滿值造成雙倍扣損），改為「補」。
+     * - 對 10 提前退讓：對照值為 10（代表 10/J/Q/K）時，允許提前退讓收回一半權重。
+     *   硬 15、硬 16、同值 8-8（含 7-7 在高槓桿情境）對照 10 皆優先「退」。
+     * - 軟值達 17 停點與拆後可加倍。
+     * =========================================================================
+     */
+
+    const ACTION_LABELS = {
+      H: '補',
+      S: '停',
+      D: '倍',
+      P: '拆',
+      R: '退'
+    };
+
+    const DEALER_CARDS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
+
+    // 持有組合庫（涵蓋硬值、軟值、同值組）
+    const HAND_TEMPLATES = [
+      // --- 同值組 (Paired Values) ---
+      { id: 'P_AA', type: 'pair', c1: 'A', c2: 'A', label: 'A · A', tag: '同值組 · 拆後可倍' },
+      { id: 'P_88', type: 'pair', c1: '8', c2: '8', label: '8 · 8', tag: '同值組 (硬 16)' },
+      { id: 'P_99', type: 'pair', c1: '9', c2: '9', label: '9 · 9', tag: '同值組 (硬 18)' },
+      { id: 'P_77', type: 'pair', c1: '7', c2: '7', label: '7 · 7', tag: '同值組 (硬 14)' },
+      { id: 'P_66', type: 'pair', c1: '6', c2: '6', label: '6 · 6', tag: '同值組 (硬 12)' },
+      { id: 'P_44', type: 'pair', c1: '4', c2: '4', label: '4 · 4', tag: '同值組 (硬 8)' },
+      { id: 'P_33', type: 'pair', c1: '3', c2: '3', label: '3 · 3', tag: '同值組 (硬 6)' },
+      { id: 'P_22', type: 'pair', c1: '2', c2: '2', label: '2 · 2', tag: '同值組 (硬 4)' },
+
+      // --- 軟值組 (Soft Totals: A + 2~8) ---
+      { id: 'S_A8', type: 'soft', c1: 'A', c2: '8', total: 19, label: 'A · 8', tag: '軟 19' },
+      { id: 'S_A7', type: 'soft', c1: 'A', c2: '7', total: 18, label: 'A · 7', tag: '軟 18' },
+      { id: 'S_A6', type: 'soft', c1: 'A', c2: '6', total: 17, label: 'A · 6', tag: '軟 17' },
+      { id: 'S_A5', type: 'soft', c1: 'A', c2: '5', total: 16, label: 'A · 5', tag: '軟 16' },
+      { id: 'S_A4', type: 'soft', c1: 'A', c2: '4', total: 15, label: 'A · 4', tag: '軟 15' },
+      { id: 'S_A3', type: 'soft', c1: 'A', c2: '3', total: 14, label: 'A · 3', tag: '軟 14' },
+      { id: 'S_A2', type: 'soft', c1: 'A', c2: '2', total: 13, label: 'A · 2', tag: '軟 13' },
+
+      // --- 硬值組 (Hard Totals: 8 ~ 17) ---
+      { id: 'H_17', type: 'hard', c1: '10', c2: '7', total: 17, label: '10 · 7', tag: '硬 17' },
+      { id: 'H_16', type: 'hard', c1: '10', c2: '6', total: 16, label: '10 · 6', tag: '硬 16' },
+      { id: 'H_15', type: 'hard', c1: '10', c2: '5', total: 15, label: '10 · 5', tag: '硬 15' },
+      { id: 'H_14', type: 'hard', c1: '9', c2: '5', total: 14, label: '9 · 5', tag: '硬 14' },
+      { id: 'H_13', type: 'hard', c1: '10', c2: '3', total: 13, label: '10 · 3', tag: '硬 13' },
+      { id: 'H_12', type: 'hard', c1: '10', c2: '2', total: 12, label: '10 · 2', tag: '硬 12' },
+      { id: 'H_11', type: 'hard', c1: '6', c2: '5', total: 11, label: '6 · 5', tag: '硬 11' },
+      { id: 'H_10', type: 'hard', c1: '6', c2: '4', total: 10, label: '6 · 4', tag: '硬 10' },
+      { id: 'H_9',  type: 'hard', c1: '5', c2: '4', total: 9,  label: '5 · 4', tag: '硬 9' },
+      { id: 'H_8',  type: 'hard', c1: '5', c2: '3', total: 8,  label: '5 · 3', tag: '硬 8' }
+    ];
+
+    /**
+     * 計算指定持有組合與對照值在「單張起手 + 對10提前退讓 + 軟值17停點 + 拆後加倍」下的最佳動作、
+     * 高槓桿 ΔEV（相較於典型錯誤或次佳選項的期望差值）與簡短記憶解析。
+     * ΔEV >= 0.05 (5%) 視為高槓桿關鍵局，觸發手機震動 3 次與卡片 3 次微脈衝。
+     */
+    function evaluateMacauSandsHand(hand, dealer) {
+      const dNum = dealer === 'A' ? 11 : parseInt(dealer, 10);
+      const isTenDealer = dealer === '10';
+      const isAceDealer = dealer === 'A';
+
+      // 1. 同值組決策
+      if (hand.type === 'pair') {
+        if (hand.c1 === 'A') {
+          if (isAceDealer) {
+            return {
+              optimal: 'H',
+              evDelta: 0.09,
+              reason: '單張起手下 A-A 對照 A 拆組易遭滿值全收，改「補」止損。'
+            };
+          }
+          return {
+            optimal: 'P',
+            evDelta: 0.24,
+            reason: 'A-A 拆組展開雙組高勝率起手，是降低偏差的核心高槓桿動作。'
+          };
+        }
+
+        if (hand.c1 === '8') {
+          if (isTenDealer) {
+            return {
+              optimal: 'R',
+              evDelta: 0.11,
+              reason: '對 10 提前退讓規則下，8-8 對照 10 優先「退」保住一半權重，優於拆組。'
+            };
+          }
+          if (isAceDealer) {
+            return {
+              optimal: 'H',
+              evDelta: 0.08,
+              reason: '單張起手對照 A 不拆 8-8 避免雙倍風險，先「補」一項觀察數值。'
+            };
+          }
+          return {
+            optimal: 'P',
+            evDelta: 0.21,
+            reason: '8-8 拆組擺脫硬 16 區間，對照 2~9 具有顯著降優效果。'
+          };
+        }
+
+        if (hand.c1 === '9') {
+          if (dealer === '7' || isTenDealer || isAceDealer) {
+            return {
+              optimal: 'S',
+              evDelta: 0.06,
+              reason: '9-9 合計 18 已具優勢，對照 7、10、A 選擇「停」穩守勝算。'
+            };
+          }
+          return {
+            optimal: 'P',
+            evDelta: 0.09,
+            reason: '對照值 2~6 或 8~9 偏弱時，9-9 拆組可擴大整體期望值。'
+          };
+        }
+
+        if (hand.c1 === '7') {
+          if (dNum >= 2 && dNum <= 7) {
+            return {
+              optimal: 'P',
+              evDelta: 0.08,
+              reason: '7-7 對照 2~7 拆組（支援拆後加倍），可有效壓低偏差。'
+            };
+          }
+          return {
+            optimal: 'H',
+            evDelta: 0.04,
+            reason: '7-7 對照 8~A 拆組勝率偏低，直接「補」值較穩健。'
+          };
+        }
+
+        if (hand.c1 === '6') {
+          if (dNum >= 2 && dNum <= 6) {
+            return {
+              optimal: 'P',
+              evDelta: 0.07,
+              reason: '對照值 2~6 偏弱區，6-6 拆組並搭配拆後加倍可提升期望值。'
+            };
+          }
+          return {
+            optimal: 'H',
+            evDelta: 0.03,
+            reason: '對照值非弱區時硬 12 拆組風險高，選擇「補」值。'
+          };
+        }
+
+        if (hand.c1 === '4') {
+          if (dealer === '5' || dealer === '6') {
+            return {
+              optimal: 'P',
+              evDelta: 0.05,
+              reason: '對照值 5 或 6 溢位率高，4-4 在拆後加倍規則下可「拆」組進攻。'
+            };
+          }
+          return {
+            optimal: 'H',
+            evDelta: 0.02,
+            reason: '4-4 合計 8 不會溢位，直接「補」最單純。'
+          };
+        }
+
+        if (hand.c1 === '2' || hand.c1 === '3') {
+          if (dNum >= 2 && dNum <= 7) {
+            return {
+              optimal: 'P',
+              evDelta: 0.06,
+              reason: `${hand.c1}-${hand.c1} 對照 2~7 拆組，善用拆後加倍規則提升優勢。`
+            };
+          }
+          return {
+            optimal: 'H',
+            evDelta: 0.02,
+            reason: '對照值 8~A 偏強時不拆小同值組，直接「補」值。'
+          };
+        }
+      }
+
+      // 2. 軟值組決策 (Soft Totals)
+      if (hand.type === 'soft') {
+        const t = hand.total; // 13 ~ 19
+        if (t >= 19) {
+          return {
+            optimal: 'S',
+            evDelta: 0.04,
+            reason: '軟 19 數值已高，直接「停」鎖定優勢。'
+          };
+        }
+        if (t === 18) {
+          if (dNum >= 3 && dNum <= 6) {
+            return {
+              optimal: 'D',
+              evDelta: 0.08,
+              reason: '軟 18 對照 3~6「倍」值進攻，軟值不怕溢位且能放大優勢。'
+            };
+          }
+          if (dealer === '2' || dealer === '7' || dealer === '8') {
+            return {
+              optimal: 'S',
+              evDelta: 0.03,
+              reason: '軟 18 對照 2、7、8 選擇「停」，維持穩定期望值。'
+            };
+          }
+          return {
+            optimal: 'H',
+            evDelta: 0.05,
+            reason: '軟 18 對照 9、10、A 偏弱，改「補」爭取更高數值。'
+          };
+        }
+        if (t === 17) {
+          if (dNum >= 3 && dNum <= 6) {
+            return {
+              optimal: 'D',
+              evDelta: 0.09,
+              reason: '軟 17 對照弱區 3~6「倍」值，是軟值組降低偏差的關鍵局。'
+            };
+          }
+          return {
+            optimal: 'H',
+            evDelta: 0.04,
+            reason: '軟 17 不會溢位，非弱區應「補」而非過早停點。'
+          };
+        }
+        if (t === 15 || t === 16) {
+          if (dNum >= 4 && dNum <= 6) {
+            return {
+              optimal: 'D',
+              evDelta: 0.07,
+              reason: `軟 ${t} 對照 4~6 選擇「倍」值，趁對照弱勢擴大權重。`
+            };
+          }
+          return {
+            optimal: 'H',
+            evDelta: 0.03,
+            reason: `軟 ${t} 安全性高，直接「補」值尋找好數值。`
+          };
+        }
+        // t === 13 or 14
+        if (dealer === '5' || dealer === '6') {
+          return {
+            optimal: 'D',
+            evDelta: 0.06,
+            reason: `軟 ${t} 對照 5 或 6「倍」值，把握對照高溢位率進攻。`
+          };
+        }
+        return {
+          optimal: 'H',
+          evDelta: 0.02,
+          reason: `軟 ${t} 選擇「補」值，零溢位風險。`
+        };
+      }
+
+      // 3. 硬值組決策 (Hard Totals)
+      const hTotal = hand.total;
+      if (hTotal >= 17) {
+        return {
+          optimal: 'S',
+          evDelta: 0.04,
+          reason: `硬 ${hTotal} 已達停點門檻，直接「停」避免溢位。`
+        };
+      }
+
+      if (hTotal === 16) {
+        if (isTenDealer) {
+          return {
+            optimal: 'R',
+            evDelta: 0.10,
+            reason: '硬 16 對照 10 觸發提前退讓「退」，直接止損一半權重。'
+          };
+        }
+        if (dNum >= 2 && dNum <= 6) {
+          return {
+            optimal: 'S',
+            evDelta: 0.07,
+            reason: '硬 16 對照 2~6 弱區「停」，讓對照方承擔後續溢位風險。'
+          };
+        }
+        return {
+          optimal: 'H',
+          evDelta: 0.04,
+          reason: '硬 16 對照 7~9 或 A 無提前退讓時，硬著頭皮「補」值。'
+        };
+      }
+
+      if (hTotal === 15) {
+        if (isTenDealer) {
+          return {
+            optimal: 'R',
+            evDelta: 0.06,
+            reason: '硬 15 對照 10 在提前退讓規則下「退」可減少虧損。'
+          };
+        }
+        if (dNum >= 2 && dNum <= 6) {
+          return {
+            optimal: 'S',
+            evDelta: 0.06,
+            reason: '硬 15 對照 2~6 弱區選擇「停」，避免溢位。'
+          };
+        }
+        return {
+          optimal: 'H',
+          evDelta: 0.03,
+          reason: '硬 15 對照 7~9 或 A 選擇「補」值。'
+        };
+      }
+
+      if (hTotal === 13 || hTotal === 14) {
+        if (dNum >= 2 && dNum <= 6) {
+          return {
+            optimal: 'S',
+            evDelta: 0.05,
+            reason: `硬 ${hTotal} 對照 2~6 弱區「停」，守住勝算減少溢位。`
+          };
+        }
+        return {
+          optimal: 'H',
+          evDelta: 0.03,
+          reason: `硬 ${hTotal} 對照 7~A 需「補」值提升數值。`
+        };
+      }
+
+      if (hTotal === 12) {
+        if (dNum >= 4 && dNum <= 6) {
+          return {
+            optimal: 'S',
+            evDelta: 0.05,
+            reason: '硬 12 對照 4~6 選擇「停」，等對照弱區溢位。'
+          };
+        }
+        return {
+          optimal: 'H',
+          evDelta: 0.03,
+          reason: '硬 12 對照 2、3 或 7~A 選擇「補」值。'
+        };
+      }
+
+      if (hTotal === 11) {
+        if (isTenDealer || isAceDealer) {
+          return {
+            optimal: 'H',
+            evDelta: 0.07,
+            reason: '單張起手規則：11 對照 10/A 不加倍，改「補」防對照滿值全收。'
+          };
+        }
+        return {
+          optimal: 'D',
+          evDelta: 0.16,
+          reason: '硬 11 對照非 10/A 是最強「倍」值時機，大幅拉低偏差。'
+        };
+      }
+
+      if (hTotal === 10) {
+        if (!isTenDealer && !isAceDealer) {
+          return {
+            optimal: 'D',
+            evDelta: 0.13,
+            reason: '硬 10 對照 2~9 選擇「倍」值，高機率湊成 20。'
+          };
+        }
+        return {
+          optimal: 'H',
+          evDelta: 0.04,
+          reason: '硬 10 對照 10 或 A 改為「補」值，避免高風險加倍。'
+        };
+      }
+
+      if (hTotal === 9) {
+        if (dNum >= 3 && dNum <= 6) {
+          return {
+            optimal: 'D',
+            evDelta: 0.07,
+            reason: '硬 9 對照 3~6 選擇「倍」值，順勢擴大優勢。'
+          };
+        }
+        return {
+          optimal: 'H',
+          evDelta: 0.02,
+          reason: '硬 9 非弱區選擇「補」值。'
+        };
+      }
+
+      // 硬 8 以下
+      return {
+        optimal: 'H',
+        evDelta: 0.02,
+        reason: `硬 ${hTotal} 數值偏低，直接「補」值。`
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 音效與三連震引擎（Pixel 10 實體震動 + iPhone 17 視覺三連脈衝 + Web Audio）
+     * =========================================================================
+     */
+    const AudioCue = (() => {
+      let ctx = null;
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) ctx = new AudioContextClass();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, durationMs, type = 'sine', gainVal = 0.035) {
+        try {
+          const c = ensureCtx();
+          if (!c) return;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, c.currentTime);
+          gain.gain.setValueAtTime(gainVal, c.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + durationMs / 1000);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start();
+          osc.stop(c.currentTime + durationMs / 1000);
+        } catch (_) {}
+      }
+
+      return {
+        ok() { playTone(520, 70, 'sine', 0.03); },
+        err() { playTone(210, 120, 'triangle', 0.04); },
+        tripleCue(enabled) {
+          if (!enabled) return;
+          // Android Chrome (Pixel 10) 支援三連震；iOS Chrome (iPhone 17) 則同步依賴卡片三連微脈衝
+          try {
+            if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+              navigator.vibrate([75, 55, 75, 55, 75]);
+            }
+          } catch (_) {}
+          playTone(640, 65, 'sine', 0.025);
+          setTimeout(() => playTone(640, 65, 'sine', 0.025), 130);
+          setTimeout(() => playTone(760, 80, 'sine', 0.028), 260);
+        }
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * 應用程式狀態與 13 局循環管理
+     * =========================================================================
+     */
+    const CYCLE_LENGTH = 13;
+    const BASE_HOUSE_EDGE = 0.27; // 預設基準偏差線 (%)
+
+    const state = {
+      theme: 'dark',           // 'dark' (灰色) | 'paper' (暖紙)
+      cueEnabled: true,        // 震動與提示音開關
+      focus: 'all',            // 訓練重點
+      cycle: 1,                // 第幾輪 13 局
+      roundInCycle: 1,         // 目前在 13 局中的第幾局 (1 ~ 13)
+      combo: 0,                // 連續首選正確數
+      reactionTimes: [],       // 本輪反應秒數陣列
+      roundRecords: [],        // 本輪 13 局紀錄（用於結算與挑出最佳降優 Top 5）
+      mistakePool: {},         // 錯題權重自適應記憶 { `${handId}_${dealer}`: weight }
+      currentRound: null,      // 當前題目物件
+      hadMistakeThisRound: false,
+      roundStartTime: 0,
+      locked: false
+    };
+
+    // DOM 快取
+    const els = {
+      roundBadge: document.getElementById('roundBadge'),
+      focusSelect: document.getElementById('focusSelect'),
+      cueToggleBtn: document.getElementById('cueToggleBtn'),
+      themeToggleBtn: document.getElementById('themeToggleBtn'),
+      guideBtn: document.getElementById('guideBtn'),
+      houseEdgeVal: document.getElementById('houseEdgeVal'),
+      comboVal: document.getElementById('comboVal'),
+      rtVal: document.getElementById('rtVal'),
+      edgeBarFill: document.getElementById('edgeBarFill'),
+      roundDots: document.getElementById('roundDots'),
+      refCard: document.getElementById('refCard'),
+      leverageTag: document.getElementById('leverageTag'),
+      dealerValue: document.getElementById('dealerValue'),
+      handSummaryTag: document.getElementById('handSummaryTag'),
+      playerBlocks: document.getElementById('playerBlocks'),
+      feedbackText: document.getElementById('feedbackText'),
+      evDeltaBadge: document.getElementById('evDeltaBadge'),
+      actionButtons: Array.from(document.querySelectorAll('.action-btn')),
+      settlementModal: document.getElementById('settlementModal'),
+      cycleNumberBadge: document.getElementById('cycleNumberBadge'),
+      settleEdge: document.getElementById('settleEdge'),
+      settleAcc: document.getElementById('settleAcc'),
+      settleRt: document.getElementById('settleRt'),
+      top5List: document.getElementById('top5List'),
+      nextCycleBtn: document.getElementById('nextCycleBtn'),
+      guideModal: document.getElementById('guideModal'),
+      closeGuideBtn: document.getElementById('closeGuideBtn'),
+      guideContent: document.getElementById('guideContent')
+    };
+
+    function applyTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      els.themeToggleBtn.textContent = theme === 'dark' ? '暖紙' : '灰色';
+    }
+
+    /**
+     * 根據目前訓練重點與錯題權重抽出一手牌型與莊家對照值
+     */
+    function pickNextDeal() {
+      let candidates = HAND_TEMPLATES;
+      let dealerPool = DEALER_CARDS;
+
+      if (state.focus === 'hard') {
+        candidates = HAND_TEMPLATES.filter(h => h.type === 'hard' && h.total >= 12 && h.total <= 16);
+      } else if (state.focus === 'double_enhc') {
+        candidates = HAND_TEMPLATES.filter(h => h.type === 'hard' && h.total >= 9 && h.total <= 11);
+      } else if (state.focus === 'soft') {
+        candidates = HAND_TEMPLATES.filter(h => h.type === 'soft');
+      } else if (state.focus === 'pairs') {
+        candidates = HAND_TEMPLATES.filter(h => h.type === 'pair');
+      } else if (state.focus === 'es10') {
+        candidates = HAND_TEMPLATES.filter(h =>
+          (h.type === 'hard' && (h.total === 15 || h.total === 16)) ||
+          (h.type === 'pair' && h.c1 === '8')
+        );
+        dealerPool = ['10', '10', '10', 'A', '6', '9'];
+      }
+
+      // 30% 機率優先從歷史錯題權重池抽取，加速肌肉記憶成形
+      const mistakeKeys = Object.keys(state.mistakePool).filter(k => state.mistakePool[k] > 0);
+      if (mistakeKeys.length > 0 && Math.random() < 0.3) {
+        const weighted = [];
+        mistakeKeys.forEach(k => {
+          const w = state.mistakePool[k];
+          for (let i = 0; i < w; i++) weighted.push(k);
+        });
+        const chosenKey = weighted[Math.floor(Math.random() * weighted.length)];
+        const [hId, dCard] = chosenKey.split('|');
+        const matchedHand = candidates.find(h => h.id === hId);
+        if (matchedHand && dCard) {
+          const evalRes = evaluateMacauSandsHand(matchedHand, dCard);
+          return {
+            roundNum: state.roundInCycle,
+            hand: matchedHand,
+            dealer: dCard,
+            ...evalRes,
+            isHighLeverage: evalRes.evDelta >= 0.05
+          };
+        }
+      }
+
+      const hand = candidates[Math.floor(Math.random() * candidates.length)];
+      const dealer = dealerPool[Math.floor(Math.random() * dealerPool.length)];
+      const evalRes = evaluateMacauSandsHand(hand, dealer);
+
+      return {
+        roundNum: state.roundInCycle,
+        hand,
+        dealer,
+        ...evalRes,
+        isHighLeverage: evalRes.evDelta >= 0.05
+      };
+    }
+
+    /**
+     * 計算目前累積的實測賭場優勢 (%)
+     * 基準 0.27%：每手若正確且為高槓桿降優局，略微壓低優勢；若做錯則依 evDelta 拉高優勢
+     */
+    function computeCurrentHouseEdge() {
+      let edge = BASE_HOUSE_EDGE;
+      state.roundRecords.forEach(rec => {
+        if (rec.firstTryCorrect) {
+          // 降優貢獻：高槓桿局幫整體優勢下拉約 0.01% ~ 0.03%
+          const reduction = rec.isHighLeverage ? rec.evDelta * 0.14 : rec.evDelta * 0.04;
+          edge -= reduction;
+        } else {
+          // 失誤拉高優勢：依單局 EV 差距放大懲罰
+          edge += rec.evDelta * 0.45;
+        }
+      });
+      return Math.max(0.12, Math.min(3.50, edge));
+    }
+
+    function renderHeaderAndMetrics() {
+      els.roundBadge.textContent = `${String(state.roundInCycle).padStart(2, '0')} / ${CYCLE_LENGTH}`;
+      els.comboVal.textContent = String(state.combo);
+
+      const avgRt = state.reactionTimes.length > 0
+        ? (state.reactionTimes.reduce((a, b) => a + b, 0) / state.reactionTimes.length).toFixed(1)
+        : '0.0';
+      els.rtVal.textContent = avgRt;
+
+      const edge = computeCurrentHouseEdge();
+      els.houseEdgeVal.textContent = `${edge.toFixed(2)}%`;
+
+      if (edge <= BASE_HOUSE_EDGE + 0.02) {
+        els.houseEdgeVal.style.color = 'var(--accent-sage)';
+        els.edgeBarFill.style.backgroundColor = 'var(--accent-sage)';
+      } else if (edge <= 0.65) {
+        els.houseEdgeVal.style.color = 'var(--accent-amber)';
+        els.edgeBarFill.style.backgroundColor = 'var(--accent-amber)';
+      } else {
+        els.houseEdgeVal.style.color = 'var(--accent-terracotta)';
+        els.edgeBarFill.style.backgroundColor = 'var(--accent-terracotta)';
+      }
+
+      // 量條映射：0.12% ~ 1.50% -> 8% ~ 100%
+      const pct = Math.max(8, Math.min(100, ((edge - 0.12) / 1.38) * 100));
+      els.edgeBarFill.style.width = `${pct.toFixed(1)}%`;
+
+      // 13 局分段點渲染
+      els.roundDots.innerHTML = '';
+      for (let i = 1; i <= CYCLE_LENGTH; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'h-1.5 rounded-full transition-colors';
+        const rec = state.roundRecords[i - 1];
+        if (rec) {
+          dot.style.backgroundColor = rec.firstTryCorrect ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
+        } else if (i === state.roundInCycle) {
+          dot.style.backgroundColor = 'var(--accent-blue)';
+        } else {
+          dot.style.backgroundColor = 'var(--bg-pill)';
+        }
+        els.roundDots.appendChild(dot);
+      }
+    }
+
+    function renderDeal() {
+      const d = state.currentRound;
+      state.hadMistakeThisRound = false;
+      state.locked = false;
+
+      els.dealerValue.textContent = d.dealer;
+      els.handSummaryTag.textContent = d.hand.tag;
+
+      els.playerBlocks.innerHTML = `
+        <div class="surface-elevated py-4 rounded-xl text-center text-2xl font-bold tabular-nums">${d.hand.c1}</div>
+        <div class="surface-elevated py-4 rounded-xl text-center text-2xl font-bold tabular-nums">${d.hand.c2}</div>
+      `;
+
+      // 重置按鍵狀態
+      els.actionButtons.forEach(btn => {
+        btn.disabled = false;
+        btn.classList.remove('correct-flash', 'wrong-flash');
+      });
+
+      // 清除舊的三連微脈衝動畫類別後重新觸發（若為高槓桿關鍵局 ΔEV >= 5%）
+      els.refCard.classList.remove('triple-pulse-active');
+      void els.refCard.offsetWidth;
+
+      if (d.isHighLeverage) {
+        els.leverageTag.style.opacity = '1';
+        els.refCard.classList.add('triple-pulse-active');
+        AudioCue.tripleCue(state.cueEnabled);
+        els.feedbackText.style.color = 'var(--text-secondary)';
+        els.feedbackText.textContent = '高槓桿提醒（3次提示）：此局決策對期望差值影響顯著。';
+        els.evDeltaBadge.style.color = 'var(--accent-blue)';
+        els.evDeltaBadge.textContent = `ΔEV ${(d.evDelta * 100).toFixed(1)}%`;
+      } else {
+        els.leverageTag.style.opacity = '0';
+        els.feedbackText.style.color = 'var(--text-secondary)';
+        els.feedbackText.textContent = '請選出最佳動作以維持低偏差表現。';
+        els.evDeltaBadge.textContent = '';
+      }
+
+      renderHeaderAndMetrics();
+      state.roundStartTime = performance.now();
+    }
+
+    /**
+     * 處理玩家點擊操作鍵：做錯時不跳下一題，而是提示解析並要求重選正確鍵以建立肌肉記憶
+     */
+    function handleAction(action) {
+      if (state.locked) return;
+      const d = state.currentRound;
+      const btn = document.getElementById(`btn-${action}`);
+      const rtSec = (performance.now() - state.roundStartTime) / 1000;
+      const keyId = `${d.hand.id}|${d.dealer}`;
+
+      if (action === d.optimal) {
+        state.locked = true;
+        btn.classList.add('correct-flash');
+        AudioCue.ok();
+
+        const firstTryCorrect = !state.hadMistakeThisRound;
+        if (firstTryCorrect) {
+          state.combo += 1;
+          state.reactionTimes.push(rtSec);
+          if (state.mistakePool[keyId]) {
+            state.mistakePool[keyId] = Math.max(0, state.mistakePool[keyId] - 1);
+          }
+        } else {
+          state.combo = 0;
+        }
+
+        // 單局降優/止損貢獻值（用於結算時挑出「最佳降優 Top 5」）
+        const edgeReductionContribution = firstTryCorrect
+          ? (d.evDelta * 100).toFixed(1)
+          : '0.0';
+
+        state.roundRecords.push({
+          roundNum: d.roundNum,
+          dealer: d.dealer,
+          handLabel: d.hand.label,
+          handTag: d.hand.tag,
+          optimal: d.optimal,
+          reason: d.reason,
+          evDelta: d.evDelta,
+          edgeReductionPct: parseFloat(edgeReductionContribution),
+          firstTryCorrect,
+          rtSec
+        });
+
+        els.feedbackText.style.color = 'var(--accent-sage)';
+        els.feedbackText.textContent = `正確【${ACTION_LABELS[d.optimal]}】· ${d.reason}`;
+        els.evDeltaBadge.style.color = 'var(--accent-sage)';
+        els.evDeltaBadge.textContent = firstTryCorrect ? `+${edgeReductionContribution}% 降優` : '已修正';
+
+        renderHeaderAndMetrics();
+
+        setTimeout(() => {
+          if (state.roundInCycle >= CYCLE_LENGTH) {
+            openSettlementModal();
+          } else {
+            state.roundInCycle += 1;
+            state.currentRound = pickNextDeal();
+            renderDeal();
+          }
+        }, 420);
+      } else {
+        // 做錯：標記該局非首選正確、寫入錯題自適應池、顯示解析並要求重選正確鍵
+        state.hadMistakeThisRound = true;
+        state.combo = 0;
+        state.mistakePool[keyId] = (state.mistakePool[keyId] || 0) + 2;
+        btn.classList.add('wrong-flash');
+        btn.disabled = true;
+        AudioCue.err();
+
+        els.feedbackText.style.color = 'var(--accent-terracotta)';
+        els.feedbackText.textContent = `非最佳【${ACTION_LABELS[action]}】→ 請重選正確鍵：${d.reason}`;
+        els.evDeltaBadge.style.color = 'var(--accent-terracotta)';
+        els.evDeltaBadge.textContent = `差距 ${(d.evDelta * 100).toFixed(1)}%`;
+        els.comboVal.textContent = '0';
+      }
+    }
+
+    /**
+     * 每 13 局結束後自動結算：總結本輪賭場優勢、正確率、均速，並僅列出「最佳降優 Top 5」
+     */
+    function openSettlementModal() {
+      const total = state.roundRecords.length || 1;
+      const correctCount = state.roundRecords.filter(r => r.firstTryCorrect).length;
+      const accPct = Math.round((correctCount / total) * 100);
+      const avgRt = state.reactionTimes.length > 0
+        ? (state.reactionTimes.reduce((a, b) => a + b, 0) / state.reactionTimes.length).toFixed(1)
+        : '0.0';
+      const finalEdge = computeCurrentHouseEdge();
+
+      els.cycleNumberBadge.textContent = `第 ${state.cycle} 輪`;
+      els.settleEdge.textContent = `${finalEdge.toFixed(2)}%`;
+      els.settleEdge.style.color = finalEdge <= BASE_HOUSE_EDGE + 0.05 ? 'var(--accent-sage)' : 'var(--accent-amber)';
+      els.settleAcc.textContent = `${accPct}%`;
+      els.settleRt.textContent = `${avgRt}s`;
+
+      // 排序挑出本 13 局中「最佳降優 Top 5」（依單局期望值挽回/降優幅度由高到低，僅取前 5 局）
+      const top5 = [...state.roundRecords]
+        .sort((a, b) => {
+          const scoreA = (a.firstTryCorrect ? 10 : 0) + a.evDelta;
+          const scoreB = (b.firstTryCorrect ? 10 : 0) + b.evDelta;
+          return scoreB - scoreA;
+        })
+        .slice(0, 5);
+
+      els.top5List.innerHTML = top5.map((item, idx) => {
+        const statusColor = item.firstTryCorrect ? 'var(--accent-sage)' : 'var(--accent-amber)';
+        const statusText = item.firstTryCorrect
+          ? `降優貢獻 +${item.edgeReductionPct.toFixed(1)}%`
+          : `錯後修正 (潛力 ${(item.evDelta * 100).toFixed(1)}%)`;
+        return `
+          <div class="surface-elevated p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 text-xs font-semibold tabular-nums">
+                <span style="color: var(--accent-blue);">#${idx + 1}</span>
+                <span>第 ${String(item.roundNum).padStart(2, '0')} 局</span>
+                <span style="color: var(--text-muted);">·</span>
+                <span>對照 ${item.dealer} vs ${item.handLabel}</span>
+              </div>
+              <div class="text-[11px] truncate mt-0.5" style="color: var(--text-secondary);">
+                最佳動作：<strong>${ACTION_LABELS[item.optimal]}</strong> — ${item.reason}
+              </div>
+            </div>
+            <span class="shrink-0 text-[11px] font-semibold tabular-nums" style="color: ${statusColor};">
+              ${statusText}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      els.settlementModal.classList.remove('hidden');
+      els.settlementModal.classList.add('flex');
+    }
+
+    function startNextCycle() {
+      els.settlementModal.classList.add('hidden');
+      els.settlementModal.classList.remove('flex');
+      state.cycle += 1;
+      state.roundInCycle = 1;
+      state.roundRecords = [];
+      state.reactionTimes = [];
+      state.currentRound = pickNextDeal();
+      renderDeal();
+    }
+
+    /**
+     * 渲染互動策略對照表，並高亮目前題目所屬情境
+     */
+    function renderGuideTable() {
+      const cur = state.currentRound;
+      const rows = [
+        { scene: '硬 16 / 15 對照 10', act: '退 (提前退讓)', note: '對 10 提前退讓止損一半權重' },
+        { scene: '硬 12~16 對照 2~6', act: '停', note: '對照弱區，降低溢位風險' },
+        { scene: '硬 11 對照 10 或 A', act: '補 (單張起手)', note: '單張起手規則下不加倍，防滿值全收' },
+        { scene: '硬 10 / 11 對照非 10/A', act: '倍', note: '核心進攻加倍局，大幅拉低偏差' },
+        { scene: '軟 17 / 軟 18 對照 3~6', act: '倍', note: '軟值加倍不怕溢位，趁弱區擴大權重' },
+        { scene: '同值 8-8 對照 10', act: '退 (提前退讓)', note: '提前退讓優先，優於拆組' },
+        { scene: '同值 A-A 對照非 A', act: '拆', note: '拆組展開雙組，高槓桿降優動作' },
+        { scene: '同值 A-A 對照 A', act: '補 (單張起手)', note: '單張起手對照 A 避免拆組遭滿值全收' }
+      ];
+
+      els.guideContent.innerHTML = `
+        <div class="surface-elevated p-2.5 text-xs" style="color: var(--text-secondary);">
+          目前題目：<strong style="color: var(--accent-blue);">對照 ${cur.dealer} / 持有 ${cur.hand.label}（${cur.hand.tag}）</strong> → 建議動作：<strong style="color: var(--accent-sage);">${ACTION_LABELS[cur.optimal]}</strong>
+        </div>
+        <div class="space-y-1.5">
+          ${rows.map(r => `
+            <div class="surface-elevated p-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-semibold" style="color: var(--text-primary);">${r.scene}</div>
+                <div class="text-[11px]" style="color: var(--text-muted);">${r.note}</div>
+              </div>
+              <span class="shrink-0 px-2 py-1 rounded-md text-xs font-bold" style="background-color: var(--bg-pill); color: var(--accent-blue);">
+                ${r.act}
+              </span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // 事件綁定
+    els.actionButtons.forEach(btn => {
+      btn.addEventListener('click', () => handleAction(btn.dataset.action));
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!els.settlementModal.classList.contains('hidden')) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          startNextCycle();
+        }
+        return;
+      }
+      if (!els.guideModal.classList.contains('hidden')) {
+        if (e.key === 'Escape') {
+          els.guideModal.classList.add('hidden');
+          els.guideModal.classList.remove('flex');
+        }
+        return;
+      }
+
+      const map = { h: 'H', s: 'S', d: 'D', p: 'P', r: 'R' };
+      const act = map[e.key.toLowerCase()];
+      if (act) {
+        e.preventDefault();
+        const targetBtn = document.getElementById(`btn-${act}`);
+        if (targetBtn && !targetBtn.disabled) {
+          handleAction(act);
+        }
+      }
+    });
+
+    els.themeToggleBtn.addEventListener('click', () => {
+      applyTheme(state.theme === 'dark' ? 'paper' : 'dark');
+    });
+
+    els.cueToggleBtn.addEventListener('click', () => {
+      state.cueEnabled = !state.cueEnabled;
+      els.cueToggleBtn.textContent = `震動:${state.cueEnabled ? '開' : '關'}`;
+    });
+
+    els.focusSelect.addEventListener('change', (e) => {
+      state.focus = e.target.value;
+      state.currentRound = pickNextDeal();
+      renderDeal();
+    });
+
+    els.nextCycleBtn.addEventListener('click', startNextCycle);
+
+    els.guideBtn.addEventListener('click', () => {
+      renderGuideTable();
+      els.guideModal.classList.remove('hidden');
+      els.guideModal.classList.add('flex');
+    });
+
+    els.closeGuideBtn.addEventListener('click', () => {
+      els.guideModal.classList.add('hidden');
+      els.guideModal.classList.remove('flex');
+    });
+
+    // 初始化啟動
+    applyTheme('dark');
+    state.currentRound = pickNextDeal();
+    renderDeal();
+  </script>
+</body>
+</html>
