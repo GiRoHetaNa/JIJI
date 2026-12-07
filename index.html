@@ -3,26 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>21點雙模決策訓練與實戰模擬器</title>
+  <title>JIJI</title>
   <style>
     /* =========================================================================
        低彩度護眼主題權杖（零外部依賴、深色霧灰與暖紙切換、安全區域避讓）
        ========================================================================= */
     :root {
-      --bg-app: #14171a;
-      --bg-surface: #1c2026;
-      --bg-surface-elevated: #232830;
-      --bg-pill: #2a303a;
-      --border-subtle: #2f3641;
-      --border-strong: #434c5b;
-      --text-primary: #d8dee6;
-      --text-secondary: #9aa4b2;
-      --text-muted: #6f7987;
+      --bg-app: #181a1f;
+      --bg-surface: #22262e;
+      --bg-surface-elevated: #2c313c;
+      --bg-pill: #343a47;
+      --border-subtle: #3a4150;
+      --border-strong: #4d5668;
+      --text-primary: #e2e6ee;
+      --text-secondary: #949ba8;
+      --text-muted: #707785;
 
-      --accent-blue: #6b88a4;
-      --accent-sage: #678e76;
-      --accent-terracotta: #a86464;
-      --accent-amber: #a3885c;
+      --accent-blue: #6e8eb0;
+      --accent-sage: #699479;
+      --accent-terracotta: #b26969;
+      --accent-amber: #b0915e;
 
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -31,20 +31,20 @@
     }
 
     html[data-theme="paper"] {
-      --bg-app: #e8e1d5;
-      --bg-surface: #f2ede4;
-      --bg-surface-elevated: #f8f5ef;
-      --bg-pill: #ded6c8;
-      --border-subtle: #cfc5b4;
-      --border-strong: #b4a996;
-      --text-primary: #2b2f34;
-      --text-secondary: #5c636c;
-      --text-muted: #7c838d;
+      --bg-app: #f3efe6;
+      --bg-surface: #e8e2d5;
+      --bg-surface-elevated: #f8f5ee;
+      --bg-pill: #dcd4c4;
+      --border-subtle: #cbc1ae;
+      --border-strong: #b0a48e;
+      --text-primary: #2b2927;
+      --text-secondary: #5a554f;
+      --text-muted: #7b756d;
 
-      --accent-blue: #4c6b88;
-      --accent-sage: #497158;
-      --accent-terracotta: #965249;
-      --accent-amber: #886936;
+      --accent-blue: #4a6b8c;
+      --accent-sage: #477257;
+      --accent-terracotta: #9b4f47;
+      --accent-amber: #8b6a34;
     }
 
     *, *::before, *::after {
@@ -57,7 +57,8 @@
       margin: 0;
       padding: 0;
       width: 100%;
-      min-height: 100dvh;
+      height: 100dvh;
+      overflow: hidden;
       background-color: var(--bg-app);
       color: var(--text-primary);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
@@ -65,19 +66,44 @@
       transition: background-color 0.2s ease, color 0.2s ease;
     }
 
+    /* 手機優先三段式固定結構（頂部固定、中央可捲動、底部手勢列常駐不擠壓） */
     .app-shell {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
       width: 100%;
-      min-height: 100dvh;
+      height: 100dvh;
       max-width: 560px;
       margin: 0 auto;
-      padding-top: calc(var(--safe-top) + 10px);
-      padding-bottom: calc(var(--safe-bottom) + 12px);
-      padding-left: calc(var(--safe-left) + 14px);
-      padding-right: calc(var(--safe-right) + 14px);
-      gap: 10px;
+      padding-top: calc(var(--safe-top) + 8px);
+      padding-bottom: calc(var(--safe-bottom) + 10px);
+      padding-left: calc(var(--safe-left) + 12px);
+      padding-right: calc(var(--safe-right) + 12px);
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .app-header {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .main-scroll-area {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .app-footer {
+      flex-shrink: 0;
+      padding-top: 2px;
     }
 
     .surface-card {
@@ -102,40 +128,36 @@
       display: none !important;
     }
 
-    /* 高槓桿決策 (ΔEV >= 5.0%) 邊框微脈衝提示 */
+    /* 高槓桿 / 誤判邊框微脈衝提示 */
     @keyframes borderMicroPulse {
       0%, 100% {
         border-color: var(--border-strong);
-        box-shadow: 0 0 0 0 rgba(107, 136, 164, 0);
+        box-shadow: 0 0 0 0 rgba(110, 142, 176, 0);
       }
-      20% {
+      25% {
         border-color: var(--accent-blue);
-        box-shadow: 0 0 0 3px rgba(107, 136, 164, 0.25);
+        box-shadow: 0 0 0 3px rgba(110, 142, 176, 0.28);
       }
-      40% {
+      50% {
         border-color: var(--border-strong);
-        box-shadow: 0 0 0 0 rgba(107, 136, 164, 0);
+        box-shadow: 0 0 0 0 rgba(110, 142, 176, 0);
       }
-      60% {
+      75% {
         border-color: var(--accent-blue);
-        box-shadow: 0 0 0 3px rgba(107, 136, 164, 0.25);
-      }
-      80% {
-        border-color: var(--border-strong);
-        box-shadow: 0 0 0 0 rgba(107, 136, 164, 0);
+        box-shadow: 0 0 0 3px rgba(110, 142, 176, 0.28);
       }
     }
 
     .border-micro-pulse {
-      animation: borderMicroPulse 1.25s ease-in-out 1;
+      animation: borderMicroPulse 1.15s ease-in-out 1;
     }
 
-    /* 頂部控制列 */
+    /* 頂部導覽與工具列 */
     .top-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
 
@@ -153,11 +175,11 @@
       background: transparent;
       color: var(--text-secondary);
       font-size: 13px;
-      font-weight: 600;
-      padding: 6px 12px;
+      font-weight: 700;
+      padding: 6px 11px;
       border-radius: 9px;
       cursor: pointer;
-      min-height: 34px;
+      min-height: 32px;
       transition: background-color 0.15s ease, color 0.15s ease;
     }
 
@@ -169,7 +191,7 @@
     .utility-group {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       flex-wrap: wrap;
     }
 
@@ -179,14 +201,14 @@
       color: var(--text-secondary);
       font-size: 12px;
       font-weight: 600;
-      padding: 6px 10px;
+      padding: 5px 9px;
       border-radius: 10px;
       cursor: pointer;
-      min-height: 34px;
+      min-height: 32px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
     }
 
     .pill-btn:hover:not(:disabled) {
@@ -195,22 +217,27 @@
     }
 
     .pill-btn:active:not(:disabled) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
 
-    /* 狀態列與進度點 */
+    .pill-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* 狀態資訊卡 */
     .header-card {
-      padding: 10px 12px;
+      padding: 9px 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
 
     .header-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
       font-size: 12px;
     }
@@ -224,7 +251,7 @@
       background-color: var(--bg-pill);
       color: var(--text-primary);
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .select-control {
@@ -239,21 +266,6 @@
       cursor: pointer;
     }
 
-    .progress-bar-track {
-      width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background-color: var(--bg-pill);
-      overflow: hidden;
-    }
-
-    .progress-bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      background-color: var(--accent-sage);
-      transition: width 0.25s ease, background-color 0.25s ease;
-    }
-
     .round-dots {
       display: grid;
       grid-template-columns: repeat(13, minmax(0, 1fr));
@@ -261,29 +273,20 @@
     }
 
     .round-dot {
-      height: 6px;
+      height: 5px;
       border-radius: 999px;
       background-color: var(--bg-pill);
       transition: background-color 0.2s ease;
     }
 
-    /* 中央主舞台 */
-    .main-area {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      justify-content: center;
-    }
-
     .stage-stack {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
 
     .card-block {
-      padding: 12px 14px;
+      padding: 11px 13px;
     }
 
     .section-head {
@@ -293,16 +296,16 @@
       gap: 8px;
       font-size: 11px;
       color: var(--text-muted);
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .ref-number {
-      font-size: 38px;
+      font-size: 36px;
       font-weight: 700;
       line-height: 1.1;
       text-align: center;
       color: var(--accent-blue);
-      padding: 4px 0;
+      padding: 2px 0;
     }
 
     .unit-grid {
@@ -322,18 +325,92 @@
       color: var(--text-primary);
     }
 
-    /* 撲克牌樣式 */
+    /* 開局下注面板 */
+    .betting-panel {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-color: var(--accent-blue);
+    }
+
+    .bet-stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+
+    .step-circle-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-pill);
+      color: var(--text-primary);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-circle-btn:active {
+      transform: scale(0.95);
+    }
+
+    .chip-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .chip-btn {
+      min-height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface-elevated);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .chip-btn.active-chip {
+      border-color: var(--accent-blue);
+      background-color: rgba(110, 142, 176, 0.2);
+      color: var(--text-primary);
+    }
+
+    /* 撲克牌樣式與微進場動畫 */
+    @keyframes cardDealPop {
+      from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.94);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
     .cards-row {
       display: flex;
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
-      min-height: 48px;
+      min-height: 54px;
     }
 
     .playing-card {
       width: 44px;
-      height: 58px;
+      height: 56px;
       border-radius: 10px;
       background-color: var(--bg-surface-elevated);
       border: 1px solid var(--border-strong);
@@ -343,19 +420,26 @@
       justify-content: center;
       line-height: 1.15;
       font-weight: 700;
+      font-size: 15px;
       color: var(--text-primary);
       flex-shrink: 0;
+      animation: cardDealPop 0.14s ease-out;
     }
 
     .playing-card.red-suit {
       color: var(--accent-terracotta);
     }
 
-    .playing-card.hole-card {
-      background-color: var(--bg-pill);
+    .playing-card.enhc-placeholder {
+      width: auto;
+      padding: 0 10px;
+      background-color: var(--bg-surface-elevated);
       border-style: dashed;
+      border-color: var(--border-subtle);
       color: var(--text-muted);
-      font-size: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      animation: none;
     }
 
     .hand-subcard {
@@ -368,7 +452,7 @@
 
     .hand-subcard.active-hand {
       border-color: var(--accent-blue);
-      background-color: rgba(107, 136, 164, 0.08);
+      background-color: rgba(110, 142, 176, 0.1);
     }
 
     .hand-subcard-head {
@@ -390,16 +474,17 @@
       gap: 8px;
       flex-wrap: wrap;
       border-color: var(--accent-amber);
+      background-color: rgba(176, 145, 94, 0.08);
     }
 
     /* 首次要牌後（第 3 張牌及後續抉擇）即時分析小卡 */
     .helper-card {
-      padding: 11px 12px;
+      padding: 10px 12px;
       border-color: var(--accent-blue);
-      background-color: rgba(107, 136, 164, 0.08);
+      background-color: rgba(110, 142, 176, 0.09);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
 
     .helper-top {
@@ -416,7 +501,7 @@
       border-radius: 8px;
       font-size: 12px;
       font-weight: 700;
-      background-color: rgba(103, 142, 118, 0.2);
+      background-color: rgba(105, 148, 121, 0.22);
       color: var(--accent-sage);
     }
 
@@ -431,7 +516,7 @@
       background-color: var(--bg-surface);
       border: 1px solid var(--border-subtle);
       border-radius: 9px;
-      padding: 6px 8px;
+      padding: 5px 8px;
     }
 
     .helper-metric-label {
@@ -450,7 +535,7 @@
       padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
       font-size: 12px;
       line-height: 1.45;
     }
@@ -464,11 +549,11 @@
 
     .settlement-detail-box {
       margin-top: 2px;
-      padding-top: 6px;
+      padding-top: 7px;
       border-top: 1px dashed var(--border-subtle);
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
       font-size: 12px;
       font-weight: 600;
     }
@@ -480,7 +565,7 @@
       border-radius: 12px;
       border: none;
       background-color: var(--accent-blue);
-      color: #121518;
+      color: #14171c;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
@@ -495,12 +580,12 @@
     .gesture-grid {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 8px;
+      gap: 6px;
     }
 
     .action-btn {
-      min-height: 58px;
-      padding: 8px 4px;
+      min-height: 54px;
+      padding: 6px 2px;
       border-radius: 14px;
       border: 1px solid var(--border-subtle);
       background-color: var(--bg-surface-elevated);
@@ -509,7 +594,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
       cursor: pointer;
       touch-action: manipulation;
       transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
@@ -525,30 +610,36 @@
     }
 
     .action-btn:disabled {
-      opacity: 0.32;
+      opacity: 0.30;
       cursor: not-allowed;
     }
 
     .action-btn.flash-good {
       border-color: var(--accent-sage);
-      background-color: rgba(103, 142, 118, 0.22);
+      background-color: rgba(105, 148, 121, 0.24);
     }
 
     .action-btn.flash-bad {
       border-color: var(--accent-terracotta);
-      background-color: rgba(168, 100, 100, 0.22);
+      background-color: rgba(178, 105, 105, 0.24);
     }
 
     .action-btn svg {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       flex-shrink: 0;
     }
 
-    .action-btn span {
+    .action-btn .g-main {
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       line-height: 1.1;
+    }
+
+    .action-btn .g-sub {
+      font-size: 10px;
+      color: var(--text-secondary);
+      line-height: 1;
     }
 
     /* 彈窗 Modal */
@@ -556,7 +647,7 @@
       position: fixed;
       inset: 0;
       z-index: 60;
-      background-color: rgba(10, 12, 15, 0.72);
+      background-color: rgba(12, 14, 18, 0.74);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -614,7 +705,7 @@
     }
 
     .stat-value {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       margin-top: 3px;
     }
@@ -652,17 +743,17 @@
       font-weight: 600;
     }
 
-    .m-H { background-color: rgba(107, 136, 164, 0.16); }
-    .m-S { background-color: rgba(103, 142, 118, 0.20); }
-    .m-D { background-color: rgba(163, 136, 92, 0.22); }
-    .m-P { background-color: rgba(132, 118, 164, 0.20); }
-    .m-R { background-color: rgba(168, 100, 100, 0.22); }
+    .m-H { background-color: rgba(110, 142, 176, 0.16); }
+    .m-S { background-color: rgba(105, 148, 121, 0.22); }
+    .m-D { background-color: rgba(176, 145, 94, 0.22); }
+    .m-P { background-color: rgba(136, 120, 170, 0.22); }
+    .m-R { background-color: rgba(178, 105, 105, 0.24); }
   </style>
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- 頂部模式切換與工具按鈕 -->
-    <header>
+    <!-- 頂部固定導覽與狀態列 -->
+    <header class="app-header">
       <div class="top-bar">
         <div class="mode-group" role="tablist" aria-label="模式切換">
           <button id="tabMatrix" type="button" role="tab" aria-selected="true" class="mode-tab active">矩陣邏輯</button>
@@ -672,7 +763,8 @@
         <div class="utility-group">
           <button id="vibrationBtn" type="button" class="pill-btn tabular-nums">震動:開</button>
           <button id="themeBtn" type="button" class="pill-btn">暖紙</button>
-          <button id="matrixChartBtn" type="button" class="pill-btn" style="color: var(--accent-blue);">對照表</button>
+          <button id="gestureGuideBtn" type="button" class="pill-btn">手勢</button>
+          <button id="matrixChartBtn" type="button" class="pill-btn" style="color: var(--accent-blue);">對照</button>
         </div>
       </div>
 
@@ -682,11 +774,11 @@
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span id="matrixRoundBadge" class="badge tabular-nums">1 / 13</span>
             <select id="focusSelect" class="select-control" aria-label="題型焦點">
-              <option value="all">綜合 13 局（錯開牌型）</option>
+              <option value="all">綜合 13 局（澳門 ENHC/ES10）</option>
               <option value="hard">硬牌決策</option>
               <option value="soft">軟牌決策</option>
               <option value="pair">對子拆分</option>
-              <option value="surrender">投降止損</option>
+              <option value="surrender">投降止損（ES10）</option>
             </select>
           </div>
           <div class="tabular-nums" style="color: var(--text-secondary);">
@@ -698,27 +790,24 @@
 
         <div class="header-row tabular-nums">
           <div>
-            <span style="color: var(--text-muted);">基準偏差率 </span>
-            <strong id="matrixDevVal" style="color: var(--accent-sage);">0.27%</strong>
+            <span style="color: var(--text-muted);">澳門金沙規則：</span>
+            <strong style="color: var(--text-secondary);">6副 · S17 · ENHC · ES10</strong>
           </div>
           <span id="matrixCycleLabel" style="color: var(--text-muted);font-size:11px;">第 1 輪洗牌池</span>
         </div>
 
-        <div class="progress-bar-track">
-          <div id="matrixDevBar" class="progress-bar-fill" style="width: 15%;"></div>
-        </div>
         <div id="matrixRoundDots" class="round-dots"></div>
       </div>
 
-      <!-- 實際遊玩狀態列 -->
+      <!-- 實際遊玩狀態列（清楚顯示：總流水、累計損益、局數勝/負/平） -->
       <div id="liveHeader" class="surface-card header-card hidden">
         <div class="header-row">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="badge" style="color: var(--accent-blue);">6 副牌 · 每局重洗</span>
             <div style="display:inline-flex;align-items:center;gap:4px;" class="tabular-nums">
-              <button id="betDecBtn" type="button" class="pill-btn" style="padding:2px 8px;min-height:28px;">-</button>
-              <span style="font-weight:700;padding:0 2px;">注 <span id="betUnitVal">1</span></span>
-              <button id="betIncBtn" type="button" class="pill-btn" style="padding:2px 8px;min-height:28px;">+</button>
+              <button id="topBetDecBtn" type="button" class="pill-btn" style="padding:2px 8px;min-height:26px;">-</button>
+              <span style="font-weight:700;padding:0 2px;">基注 <span id="topBetUnitVal">1</span></span>
+              <button id="topBetIncBtn" type="button" class="pill-btn" style="padding:2px 8px;min-height:26px;">+</button>
             </div>
           </div>
 
@@ -727,24 +816,30 @@
           </button>
         </div>
 
-        <div class="header-row tabular-nums">
-          <div>
-            <span style="color: var(--text-muted);">累計淨損益 </span>
-            <strong id="liveTotalNetVal" style="color: var(--accent-sage);">+0.0 注</strong>
+        <div class="header-row tabular-nums" style="font-size:12px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span>
+              <span style="color: var(--text-muted);">總流水 </span>
+              <strong id="liveTurnoverVal" style="color: var(--accent-blue);">0.0 注</strong>
+            </span>
+            <span>
+              <span style="color: var(--text-muted);">累計損益 </span>
+              <strong id="liveTotalNetVal" style="color: var(--accent-sage);">+0.0 注</strong>
+            </span>
           </div>
-          <span id="liveWlpVal" style="color: var(--text-secondary);">0 局 · 勝 0 / 負 0 / 平 0</span>
+          <span id="liveWlpVal" style="color: var(--text-secondary);font-size:11px;">0 局 · 勝 0 / 負 0 / 平 0</span>
         </div>
       </div>
     </header>
 
-    <!-- 中央主舞台 -->
-    <main class="main-area">
+    <!-- 中央可捲動舞台區（防止多張牌撐開時遮擋底部按鈕） -->
+    <main id="mainScrollArea" class="main-scroll-area">
       <!-- 1. 矩陣邏輯主卡 -->
       <section id="matrixStage" class="stage-stack">
         <div id="matrixDealerCard" class="surface-card card-block">
           <div class="section-head">
-            <span>莊家明牌</span>
-            <span id="matrixLeverageBadge" class="badge hidden" style="background-color: rgba(107, 136, 164, 0.2); color: var(--accent-blue);">
+            <span>莊家單張明牌（ENHC 無暗牌）</span>
+            <span id="matrixLeverageBadge" class="badge hidden" style="background-color: rgba(110, 142, 176, 0.22); color: var(--accent-blue);">
               高槓桿 ΔEV ≥ 5.0%
             </span>
           </div>
@@ -753,58 +848,98 @@
 
         <div class="surface-card card-block">
           <div class="section-head">
-            <span>玩家起手組合</span>
+            <span>玩家起手兩張組合</span>
             <span id="matrixHandTypeTag" class="badge tabular-nums">硬牌</span>
           </div>
           <div id="matrixPlayerTiles" class="unit-grid tabular-nums"></div>
         </div>
       </section>
 
-      <!-- 2. 實際遊玩牌桌 -->
+      <!-- 2. 實際遊玩牌桌（澳門金沙 ENHC 規則） -->
       <section id="liveStage" class="stage-stack hidden">
-        <div class="surface-card card-block">
-          <div class="section-head">
-            <span>莊家手牌（S17 軟17停牌 · BJ 3:2）</span>
-            <span id="liveDealerScoreBadge" class="badge tabular-nums">明牌 ?</span>
-          </div>
-          <div id="liveDealerCards" class="cards-row"></div>
-        </div>
-
-        <div id="livePlayerCard" class="surface-card card-block">
-          <div class="section-head">
-            <span id="livePlayerHeaderLabel">玩家手牌</span>
-            <span id="liveActiveWagerBadge" class="badge tabular-nums">注碼 1.0 注</span>
-          </div>
-          <div id="livePlayerHands" class="stage-stack" style="gap:8px;"></div>
-        </div>
-
-        <!-- 保險選擇區 -->
-        <div id="insuranceBox" class="surface-elevated insurance-banner hidden">
-          <span style="font-size:12px;font-weight:700;color:var(--accent-amber);">莊家明牌 A：是否購買保險（0.5 注）？</span>
-          <div style="display:flex;gap:6px;">
-            <button id="insuranceYesBtn" type="button" class="pill-btn" style="color:var(--accent-amber);border-color:var(--accent-amber);">買保險</button>
-            <button id="insuranceNoBtn" type="button" class="pill-btn">不買</button>
-          </div>
-        </div>
-
-        <!-- 首次要牌後（第 3 張牌及後續抉擇）即時分析小卡 -->
-        <div id="postHitHelperCard" class="surface-elevated helper-card hidden">
-          <div class="helper-top">
-            <span id="helperStageTitle" style="font-weight:700;color:var(--accent-blue);">首次要牌後 · 第 2 次抉擇分析</span>
-            <span id="helperBestAction" class="helper-rec-pill">建議：停牌（揮）</span>
-          </div>
-          <div class="helper-metrics tabular-nums">
-            <div class="helper-metric-box">
-              <div class="helper-metric-label">再補爆牌率</div>
-              <div id="helperBustVal" class="helper-metric-val">0.0%</div>
+        <!-- Step 1: 每局開始先下注面板 -->
+        <div id="liveBettingPanel" class="surface-card betting-panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <div style="font-size:11px;color:var(--text-muted);">澳門金沙 ENHC · 每局重洗 6 副牌</div>
+              <div style="font-size:15px;font-weight:700;margin-top:2px;">請設定本局下注注碼</div>
             </div>
-            <div class="helper-metric-box">
-              <div class="helper-metric-label">要牌 EV</div>
-              <div id="helperHitEvVal" class="helper-metric-val">+0.000</div>
+            <span class="badge tabular-nums" style="color:var(--accent-blue);">S17 · ES10 · BJ 3:2</span>
+          </div>
+
+          <div class="bet-stepper-row tabular-nums">
+            <button id="panelBetDecBtn" type="button" class="step-circle-btn" aria-label="減少注碼">-</button>
+            <div style="text-align:center;">
+              <div style="font-size:11px;color:var(--text-muted);">本局下注金額</div>
+              <div style="font-size:22px;font-weight:700;color:var(--text-primary);">
+                <span id="panelBetAmountVal">1</span> <span style="font-size:13px;font-weight:600;color:var(--text-secondary);">注</span>
+              </div>
             </div>
-            <div class="helper-metric-box">
-              <div class="helper-metric-label">停牌 EV / 差值</div>
-              <div id="helperStandEvVal" class="helper-metric-val">+0.000</div>
+            <button id="panelBetIncBtn" type="button" class="step-circle-btn" aria-label="增加注碼">+</button>
+          </div>
+
+          <div class="chip-row tabular-nums" id="quickChipRow">
+            <button type="button" class="chip-btn active-chip" data-chip="1">1 注</button>
+            <button type="button" class="chip-btn" data-chip="2">2 注</button>
+            <button type="button" class="chip-btn" data-chip="3">3 注</button>
+            <button type="button" class="chip-btn" data-chip="5">5 注</button>
+            <button type="button" class="chip-btn" data-chip="10">10 注</button>
+          </div>
+
+          <button id="confirmBetDealBtn" type="button" class="primary-action-btn">
+            確認下注並發牌（1 注）
+          </button>
+        </div>
+
+        <!-- 牌桌區（確認下注後顯示） -->
+        <div id="liveTableArea" class="stage-stack hidden">
+          <div class="surface-card card-block">
+            <div class="section-head">
+              <span>莊家手牌（ENHC 起手1張明牌 · 軟17停牌）</span>
+              <span id="liveDealerScoreBadge" class="badge tabular-nums">明牌 ?</span>
+            </div>
+            <div id="liveDealerCards" class="cards-row"></div>
+          </div>
+
+          <div id="livePlayerCard" class="surface-card card-block">
+            <div class="section-head">
+              <span id="livePlayerHeaderLabel">玩家手牌</span>
+              <span id="liveActiveWagerBadge" class="badge tabular-nums">本手注碼 1.0 注</span>
+            </div>
+            <div id="livePlayerHands" class="stage-stack" style="gap:8px;"></div>
+          </div>
+
+          <!-- 澳門規則保險提示列（莊家明牌 A 時詢問；選買或不買皆繼續進入玩家回合） -->
+          <div id="insuranceBox" class="surface-elevated insurance-banner hidden">
+            <div style="font-size:12px;line-height:1.4;">
+              <strong style="color:var(--accent-amber);">莊家明牌 A：是否購買保險（<span id="insCostLabel">0.5</span> 注）？</strong>
+              <div style="font-size:11px;color:var(--text-secondary);">澳門無暗牌制：選擇後將直接進入玩家操作回合。</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button id="insuranceYesBtn" type="button" class="pill-btn" style="color:var(--accent-amber);border-color:var(--accent-amber);">買保險</button>
+              <button id="insuranceNoBtn" type="button" class="pill-btn">不買保險</button>
+            </div>
+          </div>
+
+          <!-- 首次要牌後（第 3 張牌及後續抉擇）即時決策分析小卡 -->
+          <div id="postHitHelperCard" class="surface-elevated helper-card hidden">
+            <div class="helper-top">
+              <span id="helperStageTitle" style="font-weight:700;color:var(--accent-blue);">多張牌即時策略分析</span>
+              <span id="helperBestAction" class="helper-rec-pill">建議：停牌（揮）</span>
+            </div>
+            <div class="helper-metrics tabular-nums">
+              <div class="helper-metric-box">
+                <div class="helper-metric-label">再補爆牌率</div>
+                <div id="helperBustVal" class="helper-metric-val">0.0%</div>
+              </div>
+              <div class="helper-metric-box">
+                <div class="helper-metric-label">當前點數</div>
+                <div id="helperPointsVal" class="helper-metric-val">16 點</div>
+              </div>
+              <div class="helper-metric-box">
+                <div class="helper-metric-label">策略 ΔEV 差值</div>
+                <div id="helperDeltaEvVal" class="helper-metric-val">0.0%</div>
+              </div>
             </div>
           </div>
         </div>
@@ -813,7 +948,7 @@
       <!-- 回饋與本局結算區塊 -->
       <section id="feedbackCard" class="surface-elevated feedback-card">
         <div class="feedback-main-row">
-          <span id="feedbackText" style="color: var(--text-secondary);">請選擇最佳手勢。</span>
+          <span id="feedbackText" style="color: var(--text-secondary);">請選擇最佳澳門牌桌手勢。</span>
           <span id="feedbackDeltaText" class="tabular-nums" style="font-weight:700;color:var(--accent-blue);white-space:nowrap;"></span>
         </div>
         <div id="settlementDetailBox" class="settlement-detail-box hidden tabular-nums">
@@ -822,58 +957,63 @@
         </div>
       </section>
 
-      <!-- 手動推進「下一局」按鈕 -->
+      <!-- 手動推進「下一題 / 下一局（重新下注）」按鈕 -->
       <div id="nextRoundContainer" class="hidden">
-        <button id="nextRoundBtn" type="button" class="primary-action-btn">下一局</button>
+        <button id="nextRoundBtn" type="button" class="primary-action-btn">下一題</button>
       </div>
     </main>
 
-    <!-- 底部五手勢按鍵（點 / 揮 / 單指 / 雙指 / 劃線） -->
-    <footer>
+    <!-- 底部常駐五手勢按鍵（點 / 揮 / 單指 / 雙指 / 劃線） -->
+    <footer class="app-footer">
       <div class="gesture-grid">
         <button id="btn-H" data-action="H" type="button" class="action-btn" aria-label="點（要牌）">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 4v11" />
             <path d="M8.5 11.5L12 15l3.5-3.5" />
             <line x1="6" y1="19.5" x2="18" y2="19.5" />
           </svg>
-          <span>點</span>
+          <span class="g-main">點</span>
+          <span class="g-sub">要牌</span>
         </button>
 
         <button id="btn-S" data-action="S" type="button" class="action-btn" aria-label="揮（停牌）">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M7 13v-5a1.5 1.5 0 0 1 3 0v4" />
             <path d="M10 12V6.5a1.5 1.5 0 0 1 3 0V12" />
             <path d="M13 12V7.5a1.5 1.5 0 0 1 3 0V14c0 3.2-2.2 5.5-5.2 5.5-2.6 0-4.6-1.7-5.1-4.1l-.4-1.8a1.3 1.3 0 0 1 2.4-.7L7 14" />
           </svg>
-          <span>揮</span>
+          <span class="g-main">揮</span>
+          <span class="g-sub">停牌</span>
         </button>
 
         <button id="btn-D" data-action="D" type="button" class="action-btn" aria-label="單指（加倍）">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10.5 13V6a1.5 1.5 0 0 1 3 0v7" />
             <path d="M7.5 14.5a1.5 1.5 0 0 1 3 0" />
             <path d="M13.5 12.5a1.5 1.5 0 0 1 3 0V16c0 2.8-2.2 4.8-5 4.8h-1c-2.5 0-4.5-2-4.5-4.5v-1.8" />
           </svg>
-          <span>單指</span>
+          <span class="g-main">單指</span>
+          <span class="g-sub">加倍</span>
         </button>
 
         <button id="btn-P" data-action="P" type="button" class="action-btn" aria-label="雙指（分牌）">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10 13L7.5 6.2a1.4 1.4 0 0 1 2.6-.9L12.5 12" />
             <path d="M13 12l2.4-6.7a1.4 1.4 0 0 1 2.6.9L15.5 13" />
             <path d="M7.5 14.5h9v1.5c0 2.6-2 4.5-4.5 4.5s-4.5-1.9-4.5-4.5v-1.5z" />
           </svg>
-          <span>雙指</span>
+          <span class="g-main">雙指</span>
+          <span class="g-sub">分牌</span>
         </button>
 
         <button id="btn-R" data-action="R" type="button" class="action-btn" aria-label="劃線（投降）">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 12h13" />
             <path d="M14.5 8.5L18.5 12l-4 3.5" />
             <line x1="6" y1="18.5" x2="18" y2="18.5" />
           </svg>
-          <span>劃線</span>
+          <span class="g-main">劃線</span>
+          <span class="g-sub">投降</span>
         </button>
       </div>
     </footer>
@@ -885,7 +1025,7 @@
       <div class="modal-header">
         <div>
           <div style="font-size:11px;color:var(--text-muted);">矩陣邏輯 · 13 局完成</div>
-          <h2 id="matrixSummaryTitle" style="margin:2px 0 0;font-size:15px;">本輪決策與基準偏差總結</h2>
+          <h2 id="matrixSummaryTitle" style="margin:2px 0 0;font-size:15px;">澳門金沙基本策略訓練總結</h2>
         </div>
         <span id="matrixSummaryCycleBadge" class="badge tabular-nums">第 1 輪</span>
       </div>
@@ -893,12 +1033,12 @@
       <div class="modal-body tabular-nums">
         <div class="stats-grid-2">
           <div class="surface-elevated stat-box">
-            <div class="stat-label">最終基準偏差率</div>
-            <div id="mSumDev" class="stat-value" style="color:var(--accent-sage);">0.27%</div>
-          </div>
-          <div class="surface-elevated stat-box">
             <div class="stat-label">首選準確率</div>
             <div id="mSumAcc" class="stat-value" style="color:var(--accent-blue);">100%</div>
+          </div>
+          <div class="surface-elevated stat-box">
+            <div class="stat-label">累計 EV 流失</div>
+            <div id="mSumEvLoss" class="stat-value" style="color:var(--accent-sage);">0.0%</div>
           </div>
           <div class="surface-elevated stat-box">
             <div class="stat-label">平均反應時間</div>
@@ -920,23 +1060,26 @@
     </div>
   </div>
 
-  <!-- 實際遊玩「結算／重洗」總結 Modal -->
+  <!-- 實際遊玩「結算／重洗」總結 Modal（僅在手動點擊結算／重洗時開啟） -->
   <div id="liveSummaryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="liveSummaryTitle">
     <div class="surface-card modal-panel">
       <div class="modal-header">
         <div>
-          <div style="font-size:11px;color:var(--text-muted);">實際遊玩 · 6 副牌（每局重洗）</div>
-          <h2 id="liveSummaryTitle" style="margin:2px 0 0;font-size:15px;">實戰結算與賭場優勢影響</h2>
+          <div style="font-size:11px;color:var(--text-muted);">澳門金沙 ENHC · 6 副牌（每局重洗）</div>
+          <h2 id="liveSummaryTitle" style="margin:2px 0 0;font-size:15px;">實戰結算與決策對賭場優勢的影響</h2>
         </div>
-        <span class="badge" style="color:var(--accent-blue);">賭場優勢總結</span>
+        <span class="badge" style="color:var(--accent-blue);">場次覆盤</span>
       </div>
 
       <div class="modal-body tabular-nums">
         <div class="surface-elevated" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <div>
-            <div style="font-size:11px;color:var(--text-muted);">基準賭場優勢 vs. 決策調整後優勢</div>
+            <div style="font-size:11px;color:var(--text-muted);">澳門基準賭場優勢 vs. 實戰決策後優勢</div>
             <div style="font-size:13px;font-weight:700;margin-top:2px;">
-              基準 <span id="lSumBaseEdge">0.50%</span> → 調整後 <span id="lSumAdjEdge" style="color:var(--accent-sage);">0.50%</span>
+              基準 <span id="lSumBaseEdge">0.54%</span> → 實際 <span id="lSumAdjEdge" style="color:var(--accent-sage);">0.54%</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">
+              決策誤差累計注碼期望損失：<strong id="lSumEvUnitCost" style="color:var(--accent-terracotta);">0.00 注</strong>
             </div>
           </div>
           <span id="lSumEdgeDelta" class="badge" style="color:var(--accent-sage);">+0.00%</span>
@@ -944,24 +1087,24 @@
 
         <div class="stats-grid-2">
           <div class="surface-elevated stat-box">
-            <div class="stat-label">累計淨損益</div>
-            <div id="lSumNet" class="stat-value" style="color:var(--accent-sage);">+0.0 注</div>
+            <div class="stat-label">總流水 / 累計損益</div>
+            <div id="lSumTurnoverNet" class="stat-value" style="font-size:13px;">0.0 注 / +0.0 注</div>
           </div>
           <div class="surface-elevated stat-box">
-            <div class="stat-label">總局數 / 勝率</div>
-            <div id="lSumWinRate" class="stat-value">0 局 · 0%</div>
+            <div class="stat-label">總局數 / 勝負平</div>
+            <div id="lSumWinRate" class="stat-value" style="font-size:13px;">0 局 · 0/0/0</div>
           </div>
           <div class="surface-elevated stat-box">
-            <div class="stat-label">勝 / 負 / 平手</div>
-            <div id="lSumWlp" class="stat-value" style="font-size:14px;">0 / 0 / 0</div>
+            <div class="stat-label">策略首選準確率</div>
+            <div id="lSumAccRate" class="stat-value" style="color:var(--accent-blue);">100%</div>
           </div>
           <div class="surface-elevated stat-box">
-            <div class="stat-label">第 3 張牌後跟隨建議</div>
-            <div id="lSumHelperRate" class="stat-value" style="font-size:14px;color:var(--accent-blue);">0 / 0</div>
+            <div class="stat-label">偏差決策次數</div>
+            <div id="lSumSuboptCount" class="stat-value" style="color:var(--accent-amber);">0 次</div>
           </div>
         </div>
 
-        <div style="font-size:12px;font-weight:700;">逐次決定對賭場優勢影響明細</div>
+        <div style="font-size:12px;font-weight:700;">決策對賭場優勢的影響明細（偏差與關鍵抉擇）</div>
         <div id="lSumDecisionList" class="log-list"></div>
       </div>
 
@@ -972,13 +1115,46 @@
     </div>
   </div>
 
+  <!-- 澳門牌桌手勢說明 Modal -->
+  <div id="gestureGuideModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gestureGuideTitle">
+    <div class="surface-card modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="gestureGuideTitle" style="margin:0;font-size:15px;">澳門金沙 21 點標準牌桌手勢與規則</h2>
+          <div style="font-size:11px;color:var(--text-muted);">攝影機監控識別手勢 · 不可口頭替代</div>
+        </div>
+        <button id="closeGestureBtn" type="button" class="pill-btn">關閉</button>
+      </div>
+      <div class="modal-body" style="font-size:12px;line-height:1.55;">
+        <div class="surface-elevated" style="padding:10px 12px;">
+          <strong>1. 點（要牌 Hit）：</strong> 食指輕點桌面，表示再要一張牌。
+        </div>
+        <div class="surface-elevated" style="padding:10px 12px;">
+          <strong>2. 揮（停牌 Stand）：</strong> 手掌朝下於牌面上方左右平揮，表示不再要牌。
+        </div>
+        <div class="surface-elevated" style="padding:10px 12px;">
+          <strong>3. 單指（加倍 Double Down）：</strong> 補放等額注碼後伸出單指，僅補發 1 張牌即停牌（分牌後可加倍 DAS）。
+        </div>
+        <div class="surface-elevated" style="padding:10px 12px;">
+          <strong>4. 雙指（分牌 Split）：</strong> 補放等額注碼後比出「V」字雙指，將成對起手牌拆成兩手獨立進行。
+        </div>
+        <div class="surface-elevated" style="padding:10px 12px;">
+          <strong>5. 劃線（投降 Surrender · ES10）：</strong> 食指於牌後方橫向劃一線，放棄本局並取回一半注碼（澳門對莊家 10 允許早期投降）。
+        </div>
+        <div class="surface-elevated" style="padding:10px 12px;border-color:var(--accent-blue);">
+          <strong>澳門 ENHC 規則提醒：</strong> 莊家起手僅發 1 張明牌、無暗牌；玩家全部行動結束後莊家才補牌。對 10/A 時謹慎盲目加倍或分牌（除 8-8 遇 10 依 ES10 投降）。
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 基本策略對照表 Modal -->
   <div id="matrixChartModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="matrixChartTitle">
     <div class="surface-card modal-panel">
       <div class="modal-header">
         <div>
-          <h2 id="matrixChartTitle" style="margin:0;font-size:15px;">基本策略對照表</h2>
-          <div style="font-size:11px;color:var(--text-muted);">點=要牌 · 揮=停牌 · 單指=加倍 · 雙指=分牌 · 劃線=投降</div>
+          <h2 id="matrixChartTitle" style="margin:0;font-size:15px;">澳門金沙 ENHC / ES10 基本策略表</h2>
+          <div style="font-size:11px;color:var(--text-muted);">6 副牌 · S17 · 僅起手原注 ENHC · 對10早降 ES10</div>
         </div>
         <button id="closeChartBtn" type="button" class="pill-btn">關閉</button>
       </div>
@@ -991,7 +1167,7 @@
       'use strict';
 
       /* =====================================================================
-         常數與手勢名稱對應
+         常數與手勢名稱對應（澳門金沙 ENHC / ES10 / S17 規則）
          ===================================================================== */
       const ACTION_NAMES = {
         H: '點',
@@ -1002,23 +1178,22 @@
       };
 
       const ACTION_FULL_NAMES = {
-        H: '要牌（點）',
-        S: '停牌（揮）',
-        D: '加倍（單指）',
-        P: '分牌（雙指）',
-        R: '投降（劃線）'
+        H: '點（要牌）',
+        S: '揮（停牌）',
+        D: '單指（加倍）',
+        P: '雙指（分牌）',
+        R: '劃線（投降）'
       };
 
-      const BASELINE_DEVIATION = 0.27;
-      const BASE_HOUSE_EDGE = 0.50; // 6 副牌 S17 基準賭場優勢 (%)
-      const HIGH_LEVERAGE_DELTA = 0.05; // ΔEV >= 5.0%
+      const BASE_MACAU_HOUSE_EDGE = 0.54; // 澳門 6 副牌 S17 + ENHC + ES10 基準賭場優勢 (%)
+      const HIGH_LEVERAGE_DELTA = 0.05;   // ΔEV >= 5.0% 觸發三連震微脈衝
       const MATRIX_ROUNDS = 13;
 
       const DEALER_UP_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
       const RANKS_6DECK = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
       const SUITS_6DECK = ['♠', '♥', '♦', '♣'];
 
-      /* 訓練題庫模板（涵蓋硬牌、軟牌、對子、投降止損與高槓桿情境） */
+      /* 訓練題庫模板（涵蓋硬牌、軟牌、對子、ES10 投降與 ENHC 關鍵差異） */
       const MATRIX_SCENARIOS = [
         { id: 'P_AA', type: 'pair', c1: 'A', c2: 'A', label: 'A · A', desc: '成對 A' },
         { id: 'P_88', type: 'pair', c1: '8', c2: '8', label: '8 · 8', desc: '成對 8' },
@@ -1050,8 +1225,12 @@
       ];
 
       /* =====================================================================
-         基本策略與期望值差額 (ΔEV) 評估
+         工具函式：非同步延遲、洗牌與點數計算
          ===================================================================== */
+      function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+      }
+
       function upcardNumeric(up) {
         if (up === 'A') return 11;
         if (up === '10' || up === 'J' || up === 'Q' || up === 'K') return 10;
@@ -1064,25 +1243,26 @@
         return String(rank);
       }
 
-      function evaluateMatrixScenario(scenario, dealerUp) {
+      /* 澳門金沙 ENHC + ES10 + S17 基本策略與 ΔEV 評估 */
+      function evaluateMacauStrategy(scenario, dealerUp) {
         const up = normalizeTenRank(dealerUp);
         const dVal = upcardNumeric(up);
 
         if (scenario.type === 'pair') {
           if (scenario.c1 === 'A') {
             if (up === 'A') {
-              return { optimal: 'H', evDelta: 0.088, reason: '對 A 時不拆分避免受限，改以「點」推進。' };
+              return { optimal: 'H', evDelta: 0.095, reason: '澳門 ENHC 無暗牌制，對 A 拆 A 若遇莊家 BJ 將全損兩注，改以「點」推進。' };
             }
-            return { optimal: 'P', evDelta: 0.240, reason: '成對 A 拆分展開雙手，大幅提升期望值。' };
+            return { optimal: 'P', evDelta: 0.240, reason: '成對 A 對 2~10 執行「雙指」拆分展開雙手，大幅提升期望值。' };
           }
           if (scenario.c1 === '8') {
             if (up === '10') {
-              return { optimal: 'R', evDelta: 0.112, reason: '硬 16 遇 10 優先「劃線」止損，保留一半注碼。' };
+              return { optimal: 'R', evDelta: 0.125, reason: '澳門 ES10 允許對 10 早期投降：8-8 遇 10 優先「劃線」止損保留半注。' };
             }
             if (up === 'A') {
-              return { optimal: 'H', evDelta: 0.079, reason: '8-8 遇 A 不硬拆，以「點」降低雙倍風險。' };
+              return { optimal: 'H', evDelta: 0.088, reason: '澳門 ENHC 對 A 拆 8 風險過高，改以「點」要牌避免多注暴露。' };
             }
-            return { optimal: 'P', evDelta: 0.205, reason: '8-8 拆分脫離 16 劣勢牌型。' };
+            return { optimal: 'P', evDelta: 0.205, reason: '8-8 對 2~9 執行「雙指」拆分脫離 16 劣勢牌型。' };
           }
           if (scenario.c1 === '9') {
             if (up === '7' || up === '10' || up === 'A') {
@@ -1092,7 +1272,7 @@
           }
           if (scenario.c1 === '7') {
             if (up === '10') {
-              return { optimal: 'R', evDelta: 0.055, reason: '7-7 遇 10 選擇「劃線」提前止損。' };
+              return { optimal: 'R', evDelta: 0.056, reason: '澳門 ES10 規則下，7-7 遇 10 選擇「劃線」早期投降止損。' };
             }
             if (dVal >= 2 && dVal <= 7) {
               return { optimal: 'P', evDelta: 0.075, reason: '7-7 對 2~7 執行「雙指」拆分。' };
@@ -1107,7 +1287,7 @@
           }
           if (scenario.c1 === '4') {
             if (up === '5' || up === '6') {
-              return { optimal: 'P', evDelta: 0.052, reason: '4-4 對 5、6 可「雙指」拆分並於分後加倍。' };
+              return { optimal: 'P', evDelta: 0.052, reason: '4-4 對 5、6 可「雙指」拆分並於分後加倍（DAS）。' };
             }
             return { optimal: 'H', evDelta: 0.024, reason: '4-4 合計 8 直接「點」要牌。' };
           }
@@ -1124,7 +1304,7 @@
           }
           if (t === 18) {
             if (dVal >= 3 && dVal <= 6) {
-              return { optimal: 'D', evDelta: 0.080, reason: '軟 18 對 3~6「單指」加倍，軟牌不易爆牌。' };
+              return { optimal: 'D', evDelta: 0.080, reason: '軟 18 對 3~6「單指」加倍，軟牌補牌不易爆牌。' };
             }
             if (up === '2' || up === '7' || up === '8') {
               return { optimal: 'S', evDelta: 0.034, reason: '軟 18 對 2、7、8 選擇「揮」停。' };
@@ -1133,7 +1313,7 @@
           }
           if (t === 17) {
             if (dVal >= 3 && dVal <= 6) {
-              return { optimal: 'D', evDelta: 0.086, reason: '軟 17 對 3~6「單指」加倍，高槓桿降偏局。' };
+              return { optimal: 'D', evDelta: 0.086, reason: '軟 17 對 3~6「單指」加倍，高槓桿把握莊家弱牌。' };
             }
             return { optimal: 'H', evDelta: 0.038, reason: '軟 17 不會爆牌，非弱牌應「點」要牌。' };
           }
@@ -1154,17 +1334,17 @@
           return { optimal: 'S', evDelta: 0.042, reason: `硬 ${h} 達停牌門檻，直接「揮」停。` };
         }
         if (h === 16) {
-          if (up === '10') return { optimal: 'R', evDelta: 0.104, reason: '硬 16 對 10「劃線」投降止損最優。' };
+          if (up === '10') return { optimal: 'R', evDelta: 0.118, reason: '澳門 ES10 早期投降：硬 16 對 10「劃線」止損最優。' };
           if (dVal >= 2 && dVal <= 6) return { optimal: 'S', evDelta: 0.072, reason: '硬 16 對 2~6 莊家弱牌「揮」停。' };
           return { optimal: 'H', evDelta: 0.041, reason: '硬 16 對 7~A 選擇「點」要牌。' };
         }
         if (h === 15) {
-          if (up === '10') return { optimal: 'R', evDelta: 0.062, reason: '硬 15 對 10「劃線」投降降低虧損。' };
+          if (up === '10') return { optimal: 'R', evDelta: 0.074, reason: '澳門 ES10 早期投降：硬 15 對 10「劃線」降低期望虧損。' };
           if (dVal >= 2 && dVal <= 6) return { optimal: 'S', evDelta: 0.060, reason: '硬 15 對 2~6「揮」停。' };
           return { optimal: 'H', evDelta: 0.031, reason: '硬 15 對 7~A「點」要牌。' };
         }
         if (h === 14) {
-          if (up === '10') return { optimal: 'R', evDelta: 0.051, reason: '硬 14 對 10 符合「劃線」止損條件。' };
+          if (up === '10') return { optimal: 'R', evDelta: 0.054, reason: '澳門 ES10 早期投降：硬 14 對 10 可「劃線」止損。' };
           if (dVal >= 2 && dVal <= 6) return { optimal: 'S', evDelta: 0.054, reason: '硬 14 對 2~6「揮」停。' };
           return { optimal: 'H', evDelta: 0.030, reason: '硬 14 對 7~A「點」要牌。' };
         }
@@ -1177,12 +1357,14 @@
           return { optimal: 'H', evDelta: 0.032, reason: '硬 12 非 4~6 選擇「點」要牌。' };
         }
         if (h === 11) {
-          if (up === 'A') return { optimal: 'H', evDelta: 0.068, reason: '硬 11 對 A 選擇「點」要牌較穩健。' };
-          return { optimal: 'D', evDelta: 0.160, reason: '硬 11 對 2~10「單指」加倍，高槓桿優勢。' };
+          if (up === '10' || up === 'A') {
+            return { optimal: 'H', evDelta: 0.082, reason: '澳門 ENHC 無暗牌制，硬 11 對 10 或 A 不加倍，改用「點」避免莊家 BJ 全損雙倍注碼。' };
+          }
+          return { optimal: 'D', evDelta: 0.160, reason: '硬 11 對 2~9「單指」加倍，高槓桿優勢。' };
         }
         if (h === 10) {
           if (dVal >= 2 && dVal <= 9) return { optimal: 'D', evDelta: 0.128, reason: '硬 10 對 2~9「單指」加倍。' };
-          return { optimal: 'H', evDelta: 0.042, reason: '硬 10 對 10 或 A 選擇「點」要牌。' };
+          return { optimal: 'H', evDelta: 0.042, reason: '硬 10 對 10 或 A（ENHC 規則）選擇「點」要牌。' };
         }
         if (h === 9) {
           if (dVal >= 3 && dVal <= 6) return { optimal: 'D', evDelta: 0.070, reason: '硬 9 對 3~6「單指」加倍。' };
@@ -1191,23 +1373,18 @@
         return { optimal: 'H', evDelta: 0.020, reason: `硬 ${h} 直接「點」要牌。` };
       }
 
-      /* =====================================================================
-         震動引擎（支援三連震 [70, 50, 70, 50, 90]）
-         ===================================================================== */
+      /* 觸覺三連震 */
       function triggerTripleVibration(enabled) {
         if (!enabled) return;
         try {
           if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-            navigator.vibrate([70, 50, 70, 50, 90]);
+            navigator.vibrate([45, 40, 45, 40, 65]);
           }
         } catch (_) {
-          // 忽略不支援震動的裝置例外
+          // 忽略不支援震動裝置
         }
       }
 
-      /* =====================================================================
-         Fisher-Yates 洗牌與 13 局「洗牌池 + 相鄰牌型錯開」佇列建構
-         ===================================================================== */
       function fisherYatesShuffle(list) {
         const arr = Array.isArray(list) ? list.slice() : [];
         for (let i = arr.length - 1; i > 0; i--) {
@@ -1219,6 +1396,7 @@
         return arr;
       }
 
+      /* 建構 13 局不重複洗牌池（確保相鄰局不重複同牌型） */
       function buildNonRepeating13Queue(focusFilter) {
         let basePool = MATRIX_SCENARIOS.slice();
         let upPool = DEALER_UP_RANKS.slice();
@@ -1234,7 +1412,7 @@
             (s.type === 'hard' && s.total >= 14 && s.total <= 16) ||
             (s.type === 'pair' && (s.c1 === '8' || s.c1 === '7'))
           );
-          upPool = ['10', '10', '9', 'A', '6', '5'];
+          upPool = ['10', '10', '10', '9', '6', '5'];
         }
 
         if (basePool.length === 0) {
@@ -1286,13 +1464,16 @@
         const pool13 = fisherYatesShuffle(bag).slice(0, MATRIX_ROUNDS);
         const ordered = [];
         const remaining = pool13.slice();
-        let prevType = null;
+        let prevKey = null;
 
         while (remaining.length > 0) {
-          let pickIdx = remaining.findIndex(item => item.scenario.type !== prevType);
+          let pickIdx = remaining.findIndex(item => (item.scenario.type + ':' + item.scenario.id) !== prevKey && item.scenario.type !== (prevKey ? prevKey.split(':')[0] : ''));
+          if (pickIdx === -1) {
+            pickIdx = remaining.findIndex(item => item.scenario.id !== (prevKey ? prevKey.split(':')[1] : ''));
+          }
           if (pickIdx === -1) pickIdx = 0;
           const picked = remaining.splice(pickIdx, 1)[0];
-          const evalInfo = evaluateMatrixScenario(picked.scenario, picked.dealerUp);
+          const evalInfo = evaluateMacauStrategy(picked.scenario, picked.dealerUp);
           ordered.push({
             scenario: picked.scenario,
             dealerUp: picked.dealerUp,
@@ -1301,15 +1482,13 @@
             reason: evalInfo.reason,
             isHighLeverage: evalInfo.evDelta >= HIGH_LEVERAGE_DELTA
           });
-          prevType = picked.scenario.type;
+          prevKey = picked.scenario.type + ':' + picked.scenario.id;
         }
 
         return ordered;
       }
 
-      /* =====================================================================
-         6 副牌（312 張）與手牌點數計算
-         ===================================================================== */
+      /* 6 副牌（312 張）與點數計算 */
       function buildShuffledSixDecks() {
         const deck = [];
         for (let d = 0; d < 6; d++) {
@@ -1356,8 +1535,8 @@
         };
       }
 
-      /* 首次要牌後（第 3 張牌及後續抉擇）：依 6 副牌組成扣除可見牌計算再補爆牌率與 EV */
-      function computePostHitAnalysis(playerCards, dealerUpCard, visibleCards) {
+      /* 多張牌（3 張以上）即時決策分析 */
+      function computeMultiCardAnalysis(playerCards, dealerUpCard, visibleCards) {
         const counts = {};
         for (const r of RANKS_6DECK) {
           counts[r] = 6 * 4;
@@ -1370,62 +1549,54 @@
 
         const totalRem = Object.values(counts).reduce((acc, n) => acc + n, 0) || 1;
         let bustCount = 0;
-        let hitEv = 0;
-
-        const upNum = dealerUpCard ? upcardNumeric(dealerUpCard.rank) : 10;
-        const upIsStrong = upNum >= 7;
-
         for (const r of RANKS_6DECK) {
           const cnt = counts[r] || 0;
           if (cnt <= 0) continue;
-          const prob = cnt / totalRem;
           const nextScore = scoreHand(playerCards.concat([{ rank: r, suit: '♠', isRed: false }]));
           if (nextScore.isBust) {
             bustCount += cnt;
-            hitEv += prob * (-1.0);
-          } else {
-            let estimatedOutcome = 0;
-            if (nextScore.total === 21) estimatedOutcome = 0.72;
-            else if (nextScore.total === 20) estimatedOutcome = 0.56;
-            else if (nextScore.total === 19) estimatedOutcome = 0.34;
-            else if (nextScore.total === 18) estimatedOutcome = upIsStrong ? -0.04 : 0.28;
-            else if (nextScore.total === 17) estimatedOutcome = upIsStrong ? -0.28 : 0.08;
-            else {
-              estimatedOutcome = upIsStrong
-                ? -0.64 - (16 - nextScore.total) * 0.025
-                : -0.22 - (16 - nextScore.total) * 0.02;
-            }
-            hitEv += prob * Math.max(-0.95, Math.min(0.85, estimatedOutcome));
           }
         }
 
-        const curScore = scoreHand(playerCards);
-        let standEv = -0.5;
-        if (curScore.isBust) {
-          standEv = -1.0;
-        } else if (curScore.total >= 20) {
-          standEv = upIsStrong ? 0.52 : 0.74;
-        } else if (curScore.total === 19) {
-          standEv = upIsStrong ? 0.24 : 0.54;
-        } else if (curScore.total === 18) {
-          standEv = upIsStrong ? -0.14 : 0.30;
-        } else if (curScore.total === 17) {
-          standEv = upIsStrong ? -0.38 : 0.06;
-        } else {
-          standEv = upIsStrong
-            ? -0.68 - (16 - curScore.total) * 0.03
-            : -0.24 - (16 - curScore.total) * 0.02;
-        }
+        const sc = scoreHand(playerCards);
+        const up = dealerUpCard ? normalizeTenRank(dealerUpCard.rank) : '10';
+        const dVal = upcardNumeric(up);
 
-        const bustRatePct = (bustCount / totalRem) * 100;
-        const bestAction = hitEv >= standEv ? 'H' : 'S';
-        const deltaEv = Math.abs(hitEv - standEv);
+        let bestAction = 'H';
+        let deltaEv = 0.032;
+
+        if (sc.isSoft) {
+          if (sc.total >= 19) {
+            bestAction = 'S';
+            deltaEv = 0.048;
+          } else if (sc.total === 18) {
+            bestAction = (dVal >= 2 && dVal <= 8) ? 'S' : 'H';
+            deltaEv = 0.044;
+          } else {
+            bestAction = 'H';
+            deltaEv = 0.036;
+          }
+        } else {
+          if (sc.total >= 17) {
+            bestAction = 'S';
+            deltaEv = 0.065;
+          } else if (sc.total >= 13 && sc.total <= 16) {
+            bestAction = (dVal >= 2 && dVal <= 6) ? 'S' : 'H';
+            deltaEv = (dVal >= 2 && dVal <= 6) ? 0.055 : 0.040;
+          } else if (sc.total === 12) {
+            bestAction = (dVal >= 4 && dVal <= 6) ? 'S' : 'H';
+            deltaEv = 0.042;
+          } else {
+            bestAction = 'H';
+            deltaEv = 0.060;
+          }
+        }
 
         return {
           bestAction,
-          bustRatePct,
-          hitEv,
-          standEv,
+          bustRatePct: (bustCount / totalRem) * 100,
+          total: sc.total,
+          isSoft: sc.isSoft,
           deltaEv
         };
       }
@@ -1453,28 +1624,29 @@
 
         live: {
           betUnit: 1,
-          totalNet: 0,
+          totalTurnover: 0, // 總流水（所有已投入注碼累計）
+          totalNet: 0,      // 累計損益
           handsPlayed: 0,
           wins: 0,
           losses: 0,
           pushes: 0,
-          helperCount: 0,
-          helperFollowed: 0,
-          edgeImpactSum: 0,
+          totalDecisions: 0,
+          optimalDecisions: 0,
+          evLossUnits: 0,
+          edgeImpactPctSum: 0,
           decisionLogs: [],
 
-          phase: 'PLAYER_TURN', // 'INSURANCE' | 'PLAYER_TURN' | 'SETTLED'
+          // 階段: 'BETTING' | 'INSURANCE' | 'PLAYER_TURN' | 'DEALING_ANIM' | 'DEALER_TURN' | 'PENDING_SETTLE' | 'SETTLED'
+          phase: 'BETTING',
           shoe: [],
           dealerCards: [],
-          hideHoleCard: true,
           hands: [],
           activeHandIdx: 0,
           insuranceBet: 0,
           lastRoundNet: 0,
           lastPerHandLines: [],
           currentHelper: null,
-          helperRecordedForStep: false,
-          feedbackMsg: '請選擇最佳手勢。',
+          feedbackMsg: '請先設定本局下注注碼並確認發牌。',
           feedbackDelta: ''
         }
       };
@@ -1487,6 +1659,7 @@
         tabLive: document.getElementById('tabLive'),
         vibrationBtn: document.getElementById('vibrationBtn'),
         themeBtn: document.getElementById('themeBtn'),
+        gestureGuideBtn: document.getElementById('gestureGuideBtn'),
         matrixChartBtn: document.getElementById('matrixChartBtn'),
 
         matrixHeader: document.getElementById('matrixHeader'),
@@ -1496,15 +1669,14 @@
         focusSelect: document.getElementById('focusSelect'),
         matrixStreakVal: document.getElementById('matrixStreakVal'),
         matrixRtVal: document.getElementById('matrixRtVal'),
-        matrixDevVal: document.getElementById('matrixDevVal'),
         matrixCycleLabel: document.getElementById('matrixCycleLabel'),
-        matrixDevBar: document.getElementById('matrixDevBar'),
         matrixRoundDots: document.getElementById('matrixRoundDots'),
 
-        betDecBtn: document.getElementById('betDecBtn'),
-        betIncBtn: document.getElementById('betIncBtn'),
-        betUnitVal: document.getElementById('betUnitVal'),
+        topBetDecBtn: document.getElementById('topBetDecBtn'),
+        topBetIncBtn: document.getElementById('topBetIncBtn'),
+        topBetUnitVal: document.getElementById('topBetUnitVal'),
         settleModalBtn: document.getElementById('settleModalBtn'),
+        liveTurnoverVal: document.getElementById('liveTurnoverVal'),
         liveTotalNetVal: document.getElementById('liveTotalNetVal'),
         liveWlpVal: document.getElementById('liveWlpVal'),
 
@@ -1516,6 +1688,14 @@
         matrixPlayerTiles: document.getElementById('matrixPlayerTiles'),
 
         liveStage: document.getElementById('liveStage'),
+        liveBettingPanel: document.getElementById('liveBettingPanel'),
+        panelBetDecBtn: document.getElementById('panelBetDecBtn'),
+        panelBetIncBtn: document.getElementById('panelBetIncBtn'),
+        panelBetAmountVal: document.getElementById('panelBetAmountVal'),
+        quickChipBtns: Array.from(document.querySelectorAll('.chip-btn')),
+        confirmBetDealBtn: document.getElementById('confirmBetDealBtn'),
+
+        liveTableArea: document.getElementById('liveTableArea'),
         liveDealerScoreBadge: document.getElementById('liveDealerScoreBadge'),
         liveDealerCards: document.getElementById('liveDealerCards'),
         livePlayerCard: document.getElementById('livePlayerCard'),
@@ -1524,6 +1704,7 @@
         livePlayerHands: document.getElementById('livePlayerHands'),
 
         insuranceBox: document.getElementById('insuranceBox'),
+        insCostLabel: document.getElementById('insCostLabel'),
         insuranceYesBtn: document.getElementById('insuranceYesBtn'),
         insuranceNoBtn: document.getElementById('insuranceNoBtn'),
 
@@ -1531,8 +1712,8 @@
         helperStageTitle: document.getElementById('helperStageTitle'),
         helperBestAction: document.getElementById('helperBestAction'),
         helperBustVal: document.getElementById('helperBustVal'),
-        helperHitEvVal: document.getElementById('helperHitEvVal'),
-        helperStandEvVal: document.getElementById('helperStandEvVal'),
+        helperPointsVal: document.getElementById('helperPointsVal'),
+        helperDeltaEvVal: document.getElementById('helperDeltaEvVal'),
 
         feedbackCard: document.getElementById('feedbackCard'),
         feedbackText: document.getElementById('feedbackText'),
@@ -1548,8 +1729,8 @@
 
         matrixSummaryModal: document.getElementById('matrixSummaryModal'),
         matrixSummaryCycleBadge: document.getElementById('matrixSummaryCycleBadge'),
-        mSumDev: document.getElementById('mSumDev'),
         mSumAcc: document.getElementById('mSumAcc'),
+        mSumEvLoss: document.getElementById('mSumEvLoss'),
         mSumRt: document.getElementById('mSumRt'),
         mSumHighLev: document.getElementById('mSumHighLev'),
         mSumList: document.getElementById('mSumList'),
@@ -1558,14 +1739,18 @@
         liveSummaryModal: document.getElementById('liveSummaryModal'),
         lSumBaseEdge: document.getElementById('lSumBaseEdge'),
         lSumAdjEdge: document.getElementById('lSumAdjEdge'),
+        lSumEvUnitCost: document.getElementById('lSumEvUnitCost'),
         lSumEdgeDelta: document.getElementById('lSumEdgeDelta'),
-        lSumNet: document.getElementById('lSumNet'),
+        lSumTurnoverNet: document.getElementById('lSumTurnoverNet'),
         lSumWinRate: document.getElementById('lSumWinRate'),
-        lSumWlp: document.getElementById('lSumWlp'),
-        lSumHelperRate: document.getElementById('lSumHelperRate'),
+        lSumAccRate: document.getElementById('lSumAccRate'),
+        lSumSuboptCount: document.getElementById('lSumSuboptCount'),
         lSumDecisionList: document.getElementById('lSumDecisionList'),
         continueLiveSessionBtn: document.getElementById('continueLiveSessionBtn'),
         resetLiveSessionBtn: document.getElementById('resetLiveSessionBtn'),
+
+        gestureGuideModal: document.getElementById('gestureGuideModal'),
+        closeGestureBtn: document.getElementById('closeGestureBtn'),
 
         matrixChartModal: document.getElementById('matrixChartModal'),
         closeChartBtn: document.getElementById('closeChartBtn'),
@@ -1587,20 +1772,8 @@
       }
 
       /* =====================================================================
-         模式一：矩陣邏輯（13 局不重複洗牌池 + 手動下一局）
+         模式一：矩陣邏輯（13 局不重複洗牌池 + 手動下一題）
          ===================================================================== */
-      function computeMatrixDeviation() {
-        let dev = BASELINE_DEVIATION;
-        for (const h of state.matrix.history) {
-          if (h.firstTryCorrect) {
-            dev -= h.isHighLeverage ? h.evDelta * 0.14 : h.evDelta * 0.04;
-          } else {
-            dev += h.evDelta * 0.42;
-          }
-        }
-        return Math.max(0.10, Math.min(3.50, dev));
-      }
-
       function initMatrixCycle(resetCycleNum) {
         const m = state.matrix;
         if (resetCycleNum) m.cycle = 1;
@@ -1622,7 +1795,7 @@
         m.startTime = performance.now();
 
         dom.feedbackText.style.color = 'var(--text-secondary)';
-        dom.feedbackText.textContent = '請選擇最佳手勢。';
+        dom.feedbackText.textContent = '請選擇最佳澳門牌桌手勢。';
         dom.feedbackDeltaText.textContent = '';
         dom.settlementDetailBox.classList.add('hidden');
         dom.nextRoundContainer.classList.add('hidden');
@@ -1652,14 +1825,6 @@
           ? ((m.rtList.reduce((a, b) => a + b, 0) / m.rtList.length) / 1000).toFixed(1)
           : '0.0';
         dom.matrixRtVal.textContent = `${avgSec}s`;
-
-        const dev = computeMatrixDeviation();
-        dom.matrixDevVal.textContent = `${dev.toFixed(2)}%`;
-        dom.matrixDevVal.style.color = dev <= BASELINE_DEVIATION + 0.03
-          ? 'var(--accent-sage)'
-          : (dev <= BASELINE_DEVIATION + 0.30 ? 'var(--accent-amber)' : 'var(--accent-terracotta)');
-        dom.matrixDevBar.style.width = `${Math.max(8, Math.min(100, ((dev - 0.10) / 1.50) * 100)).toFixed(1)}%`;
-        dom.matrixDevBar.style.backgroundColor = dom.matrixDevVal.style.color;
         dom.matrixCycleLabel.textContent = `第 ${m.cycle} 輪 · 不重複洗牌池`;
 
         dom.matrixRoundDots.innerHTML = '';
@@ -1718,9 +1883,7 @@
             b.disabled = true;
           }
 
-          const edgeImpact = firstTryCorrect
-            ? -(item.evDelta * 0.14)
-            : +(item.evDelta * 0.42);
+          const evLoss = firstTryCorrect ? 0 : item.evDelta * 100;
 
           m.history.push({
             round: m.roundIndex + 1,
@@ -1729,7 +1892,8 @@
             optimal: item.optimal,
             firstTryCorrect,
             evDelta: item.evDelta,
-            edgeImpact,
+            evLoss,
+            isHighLeverage: item.isHighLeverage,
             reason: item.reason,
             rtMs
           });
@@ -1741,15 +1905,15 @@
 
           dom.settlementDetailBox.classList.remove('hidden');
           dom.settlementPerHandText.textContent = firstTryCorrect
-            ? `本局判定：首選命中（耗時 ${(rtMs / 1000).toFixed(1)}s）`
-            : `本局判定：經修正後命中`;
-          const eSign = edgeImpact >= 0 ? '+' : '';
-          dom.settlementTotalText.textContent = `基準偏差影響：${eSign}${edgeImpact.toFixed(2)}%`;
+            ? `本題判定：首選命中（反應時間 ${(rtMs / 1000).toFixed(1)}s）`
+            : `本題判定：經修正後命中（單局 EV 誤差 ${evLoss.toFixed(1)}%）`;
+          dom.settlementTotalText.style.color = firstTryCorrect ? 'var(--accent-sage)' : 'var(--accent-amber)';
+          dom.settlementTotalText.textContent = `關鍵決策強度：ΔEV ${(item.evDelta * 100).toFixed(1)}%`;
 
           dom.nextRoundContainer.classList.remove('hidden');
           dom.nextRoundBtn.textContent = (m.roundIndex + 1 >= MATRIX_ROUNDS)
-            ? '查看 13 局總結'
-            : '下一局';
+            ? '查看 13 局訓練總結'
+            : '下一題';
 
           renderMatrixMode();
         } else {
@@ -1759,8 +1923,9 @@
             btn.classList.add('flash-bad');
             btn.disabled = true;
           }
+          triggerTripleVibration(state.vibrationEnabled);
           dom.feedbackText.style.color = 'var(--accent-terracotta)';
-          dom.feedbackText.textContent = `【${ACTION_FULL_NAMES[action]}】非最佳手勢，請再選一次。`;
+          dom.feedbackText.textContent = `【${ACTION_FULL_NAMES[action]}】非澳門基本策略最佳解，請重新判斷。`;
           dom.feedbackDeltaText.style.color = 'var(--accent-terracotta)';
           dom.feedbackDeltaText.textContent = `ΔEV ${(item.evDelta * 100).toFixed(1)}%`;
           dom.matrixStreakVal.textContent = '0';
@@ -1772,29 +1937,29 @@
         const total = m.history.length || 1;
         const hits = m.history.filter(h => h.firstTryCorrect).length;
         const acc = Math.round((hits / total) * 100);
+        const totalEvLoss = m.history.reduce((sum, h) => sum + h.evLoss, 0);
         const avgRt = m.rtList.length > 0
           ? (m.rtList.reduce((a, b) => a + b, 0) / m.rtList.length / 1000).toFixed(1)
           : '0.0';
         const highTotal = m.history.filter(h => h.isHighLeverage).length;
         const highHit = m.history.filter(h => h.isHighLeverage && h.firstTryCorrect).length;
-        const finalDev = computeMatrixDeviation();
 
         dom.matrixSummaryCycleBadge.textContent = `第 ${m.cycle} 輪`;
-        dom.mSumDev.textContent = `${finalDev.toFixed(2)}%`;
         dom.mSumAcc.textContent = `${acc}%`;
+        dom.mSumEvLoss.textContent = `${totalEvLoss.toFixed(1)}%`;
+        dom.mSumEvLoss.style.color = totalEvLoss === 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
         dom.mSumRt.textContent = `${avgRt}s`;
         dom.mSumHighLev.textContent = `${highHit} / ${highTotal}`;
 
         dom.mSumList.innerHTML = m.history.map(h => {
-          const sign = h.edgeImpact >= 0 ? '+' : '';
-          const col = h.edgeImpact <= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
+          const col = h.firstTryCorrect ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
           return `
             <div class="surface-elevated log-item">
               <div>
-                <div style="font-weight:700;">第 ${h.round} 局 · ${h.handLabel} vs ${h.dealerUp} → <strong>${ACTION_NAMES[h.optimal]}</strong></div>
+                <div style="font-weight:700;">第 ${h.round} 題 · ${h.handLabel} vs ${h.dealerUp} → <strong>${ACTION_NAMES[h.optimal]}</strong></div>
                 <div style="color:var(--text-muted);">${h.firstTryCorrect ? '首選命中' : '曾偏差'} · ΔEV ${(h.evDelta * 100).toFixed(1)}%</div>
               </div>
-              <span style="font-weight:700;color:${col};">${sign}${h.edgeImpact.toFixed(2)}%</span>
+              <span style="font-weight:700;color:${col};">${h.firstTryCorrect ? '0.0%' : '-' + h.evLoss.toFixed(1) + '%'}</span>
             </div>
           `;
         }).join('');
@@ -1803,9 +1968,48 @@
       }
 
       /* =====================================================================
-         模式二：實際遊玩（6 副牌每局重洗 + 分牌多手 + 莊家補牌至 17 + 手動下一局）
+         模式二：實際遊玩（澳門金沙 ENHC / ES10 規則）
+         1. 每局開始先下注 -> 2. 澳門起手發牌（莊1明、玩2明） ->
+         3. 後續每張牌延遲 ~80ms -> 4. 莊家補完牌後慢 1.0 秒才顯示本局結算
          ===================================================================== */
-      function drawCardFromFreshShoe() {
+      function updateBetControlsUI() {
+        const lv = state.live;
+        dom.topBetUnitVal.textContent = String(lv.betUnit);
+        dom.panelBetAmountVal.textContent = String(lv.betUnit);
+        dom.confirmBetDealBtn.textContent = `確認下注並發牌（${lv.betUnit} 注）`;
+        dom.insCostLabel.textContent = (lv.betUnit * 0.5).toFixed(1);
+
+        for (const chipBtn of dom.quickChipBtns) {
+          const cVal = parseInt(chipBtn.dataset.chip, 10);
+          chipBtn.classList.toggle('active-chip', cVal === lv.betUnit);
+        }
+      }
+
+      function adjustBaseBet(deltaOrExact, isExact) {
+        const lv = state.live;
+        const nextVal = isExact ? deltaOrExact : (lv.betUnit + deltaOrExact);
+        lv.betUnit = Math.max(1, Math.min(20, nextVal));
+        updateBetControlsUI();
+      }
+
+      function enterLiveBettingPhase() {
+        const lv = state.live;
+        lv.phase = 'BETTING';
+        lv.dealerCards = [];
+        lv.hands = [];
+        lv.activeHandIdx = 0;
+        lv.insuranceBet = 0;
+        lv.lastRoundNet = 0;
+        lv.lastPerHandLines = [];
+        lv.currentHelper = null;
+        lv.feedbackMsg = '請設定本局下注注碼並確認發牌。';
+        lv.feedbackDelta = '';
+
+        updateBetControlsUI();
+        renderLiveMode();
+      }
+
+      function drawCardFromShoe() {
         const lv = state.live;
         if (!Array.isArray(lv.shoe) || lv.shoe.length === 0) {
           lv.shoe = buildShuffledSixDecks();
@@ -1820,7 +2024,7 @@
         return normalizeTenRank(hand.cards[0].rank) === normalizeTenRank(hand.cards[1].rank);
       }
 
-      function getBasicOptimalForLive(hand, dealerUpCard, helperObj) {
+      function getMacauOptimalForLive(hand, dealerUpCard, helperObj) {
         const up = dealerUpCard ? normalizeTenRank(dealerUpCard.rank) : '10';
         const sc = scoreHand(hand.cards);
 
@@ -1850,13 +2054,14 @@
           matched = MATRIX_SCENARIOS.find(s => s.id === 'H_16');
         }
 
-        const info = evaluateMatrixScenario(matched, up);
+        const info = evaluateMacauStrategy(matched, up);
         let opt = info.optimal;
 
         if (opt === 'P' && !canSplitHand(hand)) {
           opt = sc.total >= 17 ? 'S' : 'H';
         }
-        if (opt === 'R' && (hand.cards.length !== 2 || state.live.hands.length > 1 || up === 'A')) {
+        // 澳門 ES10 僅允許對 10 早期投降（且為起手未分牌兩張）
+        if (opt === 'R' && (hand.cards.length !== 2 || state.live.hands.length > 1 || up !== '10')) {
           opt = (sc.total >= 13 && upcardNumeric(up) <= 6) ? 'S' : 'H';
         }
         if (opt === 'D' && (hand.cards.length !== 2 || hand.isSplitAce)) {
@@ -1870,47 +2075,61 @@
         };
       }
 
-      function recordLiveChoice(hand, chosenAction, helperObj) {
+      function recordLiveDecision(hand, chosenAction, helperObj) {
         const lv = state.live;
         const dUp = lv.dealerCards[0];
-        const ref = getBasicOptimalForLive(hand, dUp, helperObj);
+        const ref = getMacauOptimalForLive(hand, dUp, helperObj);
         const isMatched = chosenAction === ref.optimal;
         const isHighLev = ref.evDelta >= HIGH_LEVERAGE_DELTA;
 
-        const edgeImpact = isMatched
-          ? -(ref.evDelta * 0.16)
-          : +(ref.evDelta * 0.62);
+        lv.totalDecisions += 1;
+        if (isMatched) {
+          lv.optimalDecisions += 1;
+        }
 
-        lv.edgeImpactSum += edgeImpact;
+        // 若偏離最佳決策，量化單次 EV 流失（注碼）與對整體場次賭場優勢的拉高幅度
+        const evUnitLoss = isMatched ? 0 : (hand.wager * ref.evDelta);
+        const edgePctImpact = isMatched ? 0 : (ref.evDelta * 100);
+
+        lv.evLossUnits += evUnitLoss;
+        lv.edgeImpactPctSum += edgePctImpact;
+
         lv.decisionLogs.push({
           handNo: lv.handsPlayed + 1,
           handIdx: lv.activeHandIdx + 1,
           desc: ref.desc,
           chosen: chosenAction,
           optimal: ref.optimal,
+          isMatched,
           evDelta: ref.evDelta,
-          isHighLev,
-          edgeImpact
+          evUnitLoss,
+          isHighLev
         });
 
-        if (isHighLev) {
+        if (!isMatched || isHighLev) {
           triggerTripleVibration(state.vibrationEnabled);
         }
       }
 
-      function startNewLiveHand() {
+      /* 確認下注並進行澳門第一輪起手發牌（莊家 1 張明牌、玩家 2 張牌） */
+      function confirmBetAndDealOpening() {
         const lv = state.live;
-        // 每次新局皆以全新洗牌的 6 副牌（312 張）發牌
+        if (lv.phase !== 'BETTING') return;
+
         lv.shoe = buildShuffledSixDecks();
 
-        const p1 = drawCardFromFreshShoe();
-        const d1 = drawCardFromFreshShoe();
-        const p2 = drawCardFromFreshShoe();
-        const d2 = drawCardFromFreshShoe();
+        // 第一輪直接發牌到位：莊家 1 張明牌，玩家 2 張牌（無暗牌）
+        const p1 = drawCardFromShoe();
+        const d1 = drawCardFromShoe();
+        const p2 = drawCardFromShoe();
 
+        const wager = lv.betUnit;
+        lv.totalTurnover += wager;
+
+        lv.dealerCards = [d1];
         lv.hands = [{
           cards: [p1, p2],
-          wager: lv.betUnit,
+          wager: wager,
           isDoubled: false,
           isSplitAce: false,
           isSurrendered: false,
@@ -1919,76 +2138,88 @@
           resultText: ''
         }];
         lv.activeHandIdx = 0;
-        lv.dealerCards = [d1, d2];
-        lv.hideHoleCard = true;
         lv.insuranceBet = 0;
         lv.lastRoundNet = 0;
         lv.lastPerHandLines = [];
         lv.currentHelper = null;
-        lv.helperRecordedForStep = false;
-
-        dom.settlementDetailBox.classList.add('hidden');
-        dom.nextRoundContainer.classList.add('hidden');
 
         const pScore = scoreHand(lv.hands[0].cards);
-        const dScore = scoreHand(lv.dealerCards);
 
-        // 莊家明牌為 A 且玩家非自然 21 點時，先詢問保險
+        // 1. 莊家明牌為 A 且玩家非自然 21 點：詢問是否買保險
         if (d1.rank === 'A' && !pScore.isBlackjack) {
           lv.phase = 'INSURANCE';
-          lv.feedbackMsg = '莊家明牌為 A，請決定是否購買保險。';
+          lv.feedbackMsg = '莊家明牌為 A，請決定是否買保險（買或不買皆繼續進入玩家行動）。';
           lv.feedbackDelta = '';
           renderLiveMode();
           return;
         }
 
-        if (pScore.isBlackjack || dScore.isBlackjack) {
-          settleLiveRound(pScore.isBlackjack, dScore.isBlackjack);
+        // 2. 玩家起手自然 Blackjack（21 點）：直接進入莊家補牌回合（澳門規則莊家仍需補第 2 張確認是否平手）
+        if (pScore.isBlackjack) {
+          lv.hands[0].isDone = true;
+          lv.feedbackMsg = '玩家起手 Blackjack！輪到莊家發牌確認。';
+          runDealerTurnAndDelayedSettlement(true);
           return;
         }
 
+        // 3. 進入玩家操作回合
         lv.phase = 'PLAYER_TURN';
-        lv.feedbackMsg = '6 副牌已重新洗牌發牌，請選擇手勢。';
+        lv.feedbackMsg = '已發起手牌（莊家 1 張明牌），請選擇手勢。';
         lv.feedbackDelta = '';
         renderLiveMode();
       }
 
-      function settleLiveRound(playerBj, dealerBj) {
+      /* 莊家補牌（每張延遲 80ms）並在補牌結束後慢 1.0 秒顯示結算 */
+      async function runDealerTurnAndDelayedSettlement(playerNaturalBj) {
         const lv = state.live;
-        if (lv.phase === 'SETTLED') return;
+        lv.phase = 'DEALER_TURN';
+        lv.currentHelper = null;
+        renderLiveMode();
 
-        lv.phase = 'SETTLED';
-        lv.hideHoleCard = false;
+        const hasActivePlayerHand = lv.hands.some(h => !h.isSurrendered && !scoreHand(h.cards).isBust);
 
-        const hasLiveHand = lv.hands.some(h => {
-          if (!h || h.isSurrendered) return false;
-          return !scoreHand(h.cards).isBust;
-        });
-
-        // 莊家在軟 17（S17）停牌：只要有未爆牌且未投降的玩家手牌，莊家補牌至 >= 17
-        if (!playerBj && !dealerBj && hasLiveHand) {
+        // 澳門 ENHC：只要玩家有未爆牌且未投降的手牌（或玩家起手 BJ 需比對莊家第 2 張），莊家開始發第 2 張並補至 >= 17（S17）
+        if (hasActivePlayerHand || playerNaturalBj) {
           while (true) {
             const ds = scoreHand(lv.dealerCards);
             if (ds.total >= 17) break;
-            lv.dealerCards.push(drawCardFromFreshShoe());
+            await sleep(80);
+            lv.dealerCards.push(drawCardFromShoe());
+            renderLiveMode();
           }
         }
 
+        // 計算本局最終損益，但先停頓 1.0 秒（1000ms）不馬上跳結算畫面
+        lv.phase = 'PENDING_SETTLE';
+        lv.feedbackMsg = '發牌完成，核對牌面中...';
+        renderLiveMode();
+
+        await sleep(1000);
+
+        // 1 秒後正式揭曉本局結算結果
+        finalizeAndShowLiveSettlement(playerNaturalBj);
+      }
+
+      function finalizeAndShowLiveSettlement(playerNaturalBj) {
+        const lv = state.live;
         const dScore = scoreHand(lv.dealerCards);
+        const dealerNaturalBj = dScore.isBlackjack;
+
         let roundNet = 0;
         let handWinCnt = 0;
         let handLossCnt = 0;
         let handPushCnt = 0;
         const perHandLines = [];
 
+        // 保險結算（莊家若最終為 2 張 21 點 Blackjack 賠 2:1，否則沒收保險注）
         if (lv.insuranceBet > 0) {
-          if (dScore.isBlackjack) {
-            const insWin = lv.insuranceBet * 2;
-            roundNet += insWin;
-            perHandLines.push(`保險命中：+${insWin.toFixed(1)} 注`);
+          if (dealerNaturalBj) {
+            const insProfit = lv.insuranceBet * 2;
+            roundNet += insProfit;
+            perHandLines.push(`保險命中 +${insProfit.toFixed(1)} 注`);
           } else {
             roundNet -= lv.insuranceBet;
-            perHandLines.push(`保險未中：-${lv.insuranceBet.toFixed(1)} 注`);
+            perHandLines.push(`保險未中 -${lv.insuranceBet.toFixed(1)} 注`);
           }
         }
 
@@ -1996,7 +2227,7 @@
 
         lv.hands.forEach((h, idx) => {
           const pScore = scoreHand(h.cards);
-          const singleNaturalBj = !isSplitGame && h.cards.length === 2 && pScore.total === 21;
+          const isSingleHandBj = !isSplitGame && (playerNaturalBj || pScore.isBlackjack);
 
           if (h.isSurrendered) {
             h.net = -(h.wager * 0.5);
@@ -2006,15 +2237,15 @@
             h.net = -h.wager;
             h.resultText = `爆牌 ${h.net.toFixed(1)} 注`;
             handLossCnt += 1;
-          } else if (playerBj && dealerBj) {
+          } else if (isSingleHandBj && dealerNaturalBj) {
             h.net = 0;
             h.resultText = '雙方 BJ 平手 +0.0 注';
             handPushCnt += 1;
-          } else if (playerBj || singleNaturalBj) {
+          } else if (isSingleHandBj) {
             h.net = h.wager * 1.5;
             h.resultText = `Blackjack 3:2 +${h.net.toFixed(1)} 注`;
             handWinCnt += 1;
-          } else if (dealerBj) {
+          } else if (dealerNaturalBj) {
             h.net = -h.wager;
             h.resultText = `莊家 BJ -${h.wager.toFixed(1)} 注`;
             handLossCnt += 1;
@@ -2056,27 +2287,29 @@
 
         const dText = dScore.isBust ? `莊家爆牌(${dScore.total})` : `莊家 ${dScore.total} 點`;
         const rSign = roundNet >= 0 ? '+' : '';
-        lv.feedbackMsg = `本局已結算（${dText}），請按「下一局（6 副牌重新洗牌）」繼續。`;
+        lv.phase = 'SETTLED';
+        lv.feedbackMsg = `本局結算完成（${dText}），點擊下方按鈕進入下一局下注。`;
         lv.feedbackDelta = `${rSign}${roundNet.toFixed(1)} 注`;
 
         renderLiveMode();
       }
 
-      function proceedToNextHandOrSettle() {
+      async function advanceToNextHandOrDealer() {
         const lv = state.live;
         const nextIdx = lv.hands.findIndex((h, idx) => idx > lv.activeHandIdx && !h.isDone);
         if (nextIdx !== -1) {
           lv.activeHandIdx = nextIdx;
           lv.currentHelper = null;
-          lv.helperRecordedForStep = false;
+          lv.phase = 'PLAYER_TURN';
           lv.feedbackMsg = `切換至第 ${nextIdx + 1} 手牌，請選擇手勢。`;
           renderLiveMode();
           return;
         }
-        settleLiveRound(false, false);
+        await runDealerTurnAndDelayedSettlement(false);
       }
 
-      function handleLiveAction(action) {
+      /* 玩家執行手勢（除第一輪起手牌外，後續每張發牌均延遲 ~80ms） */
+      async function handleLiveAction(action) {
         const lv = state.live;
         if (lv.phase !== 'PLAYER_TURN') return;
 
@@ -2084,89 +2317,102 @@
         if (!hand || hand.isDone) return;
 
         const helperForLog = hand.cards.length >= 3 ? lv.currentHelper : null;
-        recordLiveChoice(hand, action, helperForLog);
-
-        if (hand.cards.length >= 3 && lv.currentHelper && !lv.helperRecordedForStep) {
-          lv.helperCount += 1;
-          if (action === lv.currentHelper.bestAction) {
-            lv.helperFollowed += 1;
-          }
-          lv.helperRecordedForStep = true;
-        }
+        recordLiveDecision(hand, action, helperForLog);
 
         if (action === 'H') {
-          hand.cards.push(drawCardFromFreshShoe());
+          lv.phase = 'DEALING_ANIM';
+          renderLiveMode();
+          await sleep(80);
+
+          hand.cards.push(drawCardFromShoe());
           const sc = scoreHand(hand.cards);
-          if (sc.isBust) {
+          if (sc.isBust || sc.total === 21) {
             hand.isDone = true;
-            proceedToNextHandOrSettle();
+            renderLiveMode();
+            await advanceToNextHandOrDealer();
             return;
           }
-          if (sc.total === 21) {
-            hand.isDone = true;
-            proceedToNextHandOrSettle();
-            return;
-          }
-          lv.helperRecordedForStep = false;
-          lv.feedbackMsg = `已補第 ${hand.cards.length} 張牌（${sc.total} 點），進入第 ${hand.cards.length - 1} 次抉擇。`;
+
+          lv.phase = 'PLAYER_TURN';
+          lv.feedbackMsg = `已補第 ${hand.cards.length} 張牌（${sc.total} 點），請選擇下一步手勢。`;
           renderLiveMode();
           return;
         }
 
         if (action === 'S') {
           hand.isDone = true;
-          proceedToNextHandOrSettle();
+          await advanceToNextHandOrDealer();
           return;
         }
 
         if (action === 'D') {
           if (hand.cards.length !== 2 || hand.isSplitAce) return;
-          hand.wager *= 2;
+          lv.phase = 'DEALING_ANIM';
+          const extraWager = hand.wager;
+          hand.wager += extraWager;
           hand.isDoubled = true;
-          hand.cards.push(drawCardFromFreshShoe());
+          lv.totalTurnover += extraWager;
+          renderLiveMode();
+
+          await sleep(80);
+          hand.cards.push(drawCardFromShoe());
           hand.isDone = true;
-          proceedToNextHandOrSettle();
+          renderLiveMode();
+
+          await advanceToNextHandOrDealer();
           return;
         }
 
         if (action === 'P') {
           if (!canSplitHand(hand)) return;
+          lv.phase = 'DEALING_ANIM';
           const splittingAces = hand.cards[0].rank === 'A';
           const cA = hand.cards[0];
           const cB = hand.cards[1];
-          const n1 = drawCardFromFreshShoe();
-          const n2 = drawCardFromFreshShoe();
+          const splitWager = hand.wager;
+          lv.totalTurnover += splitWager;
 
           lv.hands = [
             {
-              cards: [cA, n1],
-              wager: hand.wager,
+              cards: [cA],
+              wager: splitWager,
               isDoubled: false,
               isSplitAce: splittingAces,
               isSurrendered: false,
-              isDone: splittingAces,
+              isDone: false,
               net: 0,
               resultText: ''
             },
             {
-              cards: [cB, n2],
-              wager: hand.wager,
+              cards: [cB],
+              wager: splitWager,
               isDoubled: false,
               isSplitAce: splittingAces,
               isSurrendered: false,
-              isDone: splittingAces,
+              isDone: false,
               net: 0,
               resultText: ''
             }
           ];
           lv.activeHandIdx = 0;
           lv.currentHelper = null;
-          lv.helperRecordedForStep = false;
+          renderLiveMode();
+
+          await sleep(80);
+          lv.hands[0].cards.push(drawCardFromShoe());
+          renderLiveMode();
+
+          await sleep(80);
+          lv.hands[1].cards.push(drawCardFromShoe());
 
           if (splittingAces) {
-            settleLiveRound(false, false);
+            lv.hands[0].isDone = true;
+            lv.hands[1].isDone = true;
+            renderLiveMode();
+            await runDealerTurnAndDelayedSettlement(false);
           } else {
-            lv.feedbackMsg = '已拆分為兩手牌，請先操作第 1 手。';
+            lv.phase = 'PLAYER_TURN';
+            lv.feedbackMsg = '已分牌為兩手，請先操作第 1 手。';
             renderLiveMode();
           }
           return;
@@ -2174,17 +2420,15 @@
 
         if (action === 'R') {
           const dUp = lv.dealerCards[0];
-          if (hand.cards.length !== 2 || lv.hands.length > 1 || (dUp && dUp.rank === 'A')) return;
+          // 澳門 ES10：僅允許起手兩張未分牌且莊家明牌為 10 點牌時投降
+          if (hand.cards.length !== 2 || lv.hands.length > 1 || !dUp || normalizeTenRank(dUp.rank) !== '10') return;
           hand.isSurrendered = true;
           hand.isDone = true;
-          proceedToNextHandOrSettle();
+          await advanceToNextHandOrDealer();
         }
       }
 
-      function renderPlayingCard(card, faceDown) {
-        if (faceDown) {
-          return `<div class="playing-card hole-card">暗牌</div>`;
-        }
+      function renderPlayingCard(card) {
         const cls = card && card.isRed ? 'playing-card red-suit tabular-nums' : 'playing-card tabular-nums';
         return `
           <div class="${cls}">
@@ -2196,27 +2440,56 @@
 
       function renderLiveMode() {
         const lv = state.live;
-        dom.betUnitVal.textContent = String(lv.betUnit);
+        updateBetControlsUI();
 
+        // 頂部統計列（含總流水、累計損益、勝負平）
+        dom.liveTurnoverVal.textContent = `${lv.totalTurnover.toFixed(1)} 注`;
         const netSign = lv.totalNet >= 0 ? '+' : '';
         dom.liveTotalNetVal.textContent = `${netSign}${lv.totalNet.toFixed(1)} 注`;
         dom.liveTotalNetVal.style.color = lv.totalNet >= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
         dom.liveWlpVal.textContent = `${lv.handsPlayed} 局 · 勝 ${lv.wins} / 負 ${lv.losses} / 平 ${lv.pushes}`;
 
+        const isBetting = lv.phase === 'BETTING';
+        dom.liveBettingPanel.classList.toggle('hidden', !isBetting);
+        dom.liveTableArea.classList.toggle('hidden', isBetting);
+
+        // 下注階段時鎖定頂部基注微調與面板連動，已發牌後鎖定基注微調避免誤觸
+        dom.topBetDecBtn.disabled = !isBetting;
+        dom.topBetIncBtn.disabled = !isBetting;
+
+        if (isBetting) {
+          dom.insuranceBox.classList.add('hidden');
+          dom.postHitHelperCard.classList.add('hidden');
+          dom.settlementDetailBox.classList.add('hidden');
+          dom.nextRoundContainer.classList.add('hidden');
+
+          for (const btn of dom.gestureButtons) {
+            btn.disabled = true;
+            btn.classList.remove('flash-good', 'flash-bad');
+          }
+
+          dom.feedbackText.style.color = 'var(--text-secondary)';
+          dom.feedbackText.textContent = lv.feedbackMsg;
+          dom.feedbackDeltaText.textContent = '';
+          return;
+        }
+
+        // 莊家手牌渲染（ENHC 起手僅 1 張明牌，玩家行動完才補後續牌）
         const dUp = lv.dealerCards[0];
-        if (lv.hideHoleCard && dUp) {
+        if (lv.dealerCards.length === 1 && dUp) {
           dom.liveDealerScoreBadge.textContent = `明牌 ${dUp.rank}`;
           dom.liveDealerCards.innerHTML =
-            renderPlayingCard(dUp, false) +
-            renderPlayingCard(lv.dealerCards[1], true);
+            renderPlayingCard(dUp) +
+            `<div class="playing-card enhc-placeholder">ENHC 無暗牌 · 待玩家完成後補牌</div>`;
         } else {
           const ds = scoreHand(lv.dealerCards);
           dom.liveDealerScoreBadge.textContent = ds.isBust
             ? `爆牌 (${ds.total})`
             : `${ds.isSoft ? '軟 ' : ''}${ds.total} 點`;
-          dom.liveDealerCards.innerHTML = lv.dealerCards.map(c => renderPlayingCard(c, false)).join('');
+          dom.liveDealerCards.innerHTML = lv.dealerCards.map(c => renderPlayingCard(c)).join('');
         }
 
+        // 玩家手牌渲染
         const activeHand = lv.hands[lv.activeHandIdx] || lv.hands[0];
         dom.livePlayerHeaderLabel.textContent = lv.hands.length > 1
           ? `玩家手牌（分牌 ${lv.hands.length} 手 · 當前第 ${lv.activeHandIdx + 1} 手）`
@@ -2233,7 +2506,7 @@
             : sc.isBust
               ? `爆牌 (${sc.total})`
               : `${sc.isSoft ? '軟 ' : ''}${sc.total} 點`;
-          const resBadge = h.resultText
+          const resBadge = (lv.phase === 'SETTLED' && h.resultText)
             ? `<span style="margin-left:6px;font-weight:700;color:${h.net > 0 ? 'var(--accent-sage)' : (h.net < 0 ? 'var(--accent-terracotta)' : 'var(--text-secondary)')};">${h.resultText}</span>`
             : '';
 
@@ -2246,7 +2519,7 @@
                 <span style="color:var(--text-muted);">${h.wager.toFixed(1)} 注${h.isDoubled ? ' · 加倍' : ''}</span>
               </div>
               <div class="cards-row">
-                ${h.cards.map(c => renderPlayingCard(c, false)).join('')}
+                ${h.cards.map(c => renderPlayingCard(c)).join('')}
               </div>
             </div>
           `;
@@ -2254,7 +2527,7 @@
 
         dom.insuranceBox.classList.toggle('hidden', lv.phase !== 'INSURANCE');
 
-        // 首次要牌後（第 3 張牌及後續抉擇）：顯示建議動作、再補爆牌率、要牌 EV 與停牌 EV
+        // 首次要牌後（3 張牌以上）即時策略分析卡
         const showHelper = lv.phase === 'PLAYER_TURN' && activeHand && activeHand.cards.length >= 3 && !activeHand.isDone;
         if (showHelper) {
           const visible = [];
@@ -2262,31 +2535,26 @@
           for (const h of lv.hands) {
             for (const c of h.cards) visible.push(c);
           }
-          const info = computePostHitAnalysis(activeHand.cards, dUp, visible);
+          const info = computeMultiCardAnalysis(activeHand.cards, dUp, visible);
           lv.currentHelper = info;
 
           dom.postHitHelperCard.classList.remove('hidden');
-          const decisionOrdinal = activeHand.cards.length - 1;
-          dom.helperStageTitle.textContent = `首次要牌後 · 第 ${decisionOrdinal} 次抉擇（共 ${activeHand.cards.length} 張牌）`;
+          dom.helperStageTitle.textContent = `要牌後即時分析（共 ${activeHand.cards.length} 張牌）`;
           dom.helperBestAction.textContent = `建議：${ACTION_FULL_NAMES[info.bestAction]}`;
           dom.helperBustVal.textContent = `${info.bustRatePct.toFixed(1)}%`;
           dom.helperBustVal.style.color = info.bustRatePct >= 50 ? 'var(--accent-terracotta)' : 'var(--text-primary)';
-
-          const hSign = info.hitEv >= 0 ? '+' : '';
-          const sSign = info.standEv >= 0 ? '+' : '';
-          dom.helperHitEvVal.textContent = `${hSign}${info.hitEv.toFixed(3)}`;
-          dom.helperStandEvVal.textContent = `${sSign}${info.standEv.toFixed(3)} (Δ${info.deltaEv.toFixed(3)})`;
-          dom.helperHitEvVal.style.color = info.bestAction === 'H' ? 'var(--accent-sage)' : 'var(--text-primary)';
-          dom.helperStandEvVal.style.color = info.bestAction === 'S' ? 'var(--accent-sage)' : 'var(--text-primary)';
+          dom.helperPointsVal.textContent = `${info.isSoft ? '軟 ' : '硬 '}${info.total} 點`;
+          dom.helperDeltaEvVal.textContent = `${(info.deltaEv * 100).toFixed(1)}%`;
         } else {
           dom.postHitHelperCard.classList.add('hidden');
           lv.currentHelper = null;
         }
 
+        // 底部五手勢按鈕可用狀態（澳門 ES10 僅對 10 開放投降）
         const canAct = lv.phase === 'PLAYER_TURN' && activeHand && !activeHand.isDone;
         const canDouble = canAct && activeHand.cards.length === 2 && !activeHand.isSplitAce;
         const canSplit = canAct && canSplitHand(activeHand);
-        const canSurrender = canAct && activeHand.cards.length === 2 && lv.hands.length === 1 && (!dUp || dUp.rank !== 'A');
+        const canSurrender = canAct && activeHand.cards.length === 2 && lv.hands.length === 1 && dUp && normalizeTenRank(dUp.rank) === '10';
 
         const allowMap = {
           H: canAct,
@@ -2305,57 +2573,64 @@
         dom.feedbackText.style.color = lv.phase === 'SETTLED' ? 'var(--text-primary)' : 'var(--text-secondary)';
         dom.feedbackText.textContent = lv.feedbackMsg;
         dom.feedbackDeltaText.style.color = lv.lastRoundNet >= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
-        dom.feedbackDeltaText.textContent = lv.feedbackDelta;
+        dom.feedbackDeltaText.textContent = lv.phase === 'SETTLED' ? lv.feedbackDelta : '';
 
+        // 僅在 1 秒延遲結束、進入 SETTLED 後顯示本局結算明細與下一局按鈕
         if (lv.phase === 'SETTLED') {
           dom.settlementDetailBox.classList.remove('hidden');
           dom.settlementPerHandText.textContent = lv.lastPerHandLines.join(' ｜ ');
           const rSign = lv.lastRoundNet >= 0 ? '+' : '';
           const tSign = lv.totalNet >= 0 ? '+' : '';
           dom.settlementTotalText.style.color = lv.lastRoundNet >= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
-          dom.settlementTotalText.textContent = `本局結算：${rSign}${lv.lastRoundNet.toFixed(1)} 注（累計 ${tSign}${lv.totalNet.toFixed(1)} 注）`;
+          dom.settlementTotalText.textContent = `本局結算：${rSign}${lv.lastRoundNet.toFixed(1)} 注（總流水 ${lv.totalTurnover.toFixed(1)} 注 · 累計 ${tSign}${lv.totalNet.toFixed(1)} 注）`;
           dom.nextRoundContainer.classList.remove('hidden');
-          dom.nextRoundBtn.textContent = '下一局（6 副牌重新洗牌）';
+          dom.nextRoundBtn.textContent = '下一局（重新下注）';
         } else {
           dom.settlementDetailBox.classList.add('hidden');
           dom.nextRoundContainer.classList.add('hidden');
         }
       }
 
+      /* 僅在手動按下「結算／重洗」時開啟場次總結與決策對賭場優勢的影響 */
       function openLiveSummaryModal() {
         const lv = state.live;
-        const adjEdge = Math.max(0.05, BASE_HOUSE_EDGE + lv.edgeImpactSum);
-        const edgeDelta = adjEdge - BASE_HOUSE_EDGE;
-        const eSign = edgeDelta >= 0 ? '+' : '';
+        const avgExtraEdgePct = lv.totalTurnover > 0
+          ? (lv.evLossUnits / lv.totalTurnover) * 100
+          : 0;
+        const actualHouseEdge = BASE_MACAU_HOUSE_EDGE + avgExtraEdgePct;
+        const accRate = lv.totalDecisions > 0
+          ? Math.round((lv.optimalDecisions / lv.totalDecisions) * 100)
+          : 100;
+        const suboptList = (lv.decisionLogs || []).filter(d => !d.isMatched);
+
         const nSign = lv.totalNet >= 0 ? '+' : '';
-        const winRate = lv.handsPlayed > 0 ? Math.round((lv.wins / lv.handsPlayed) * 100) : 0;
+        dom.lSumBaseEdge.textContent = `${BASE_MACAU_HOUSE_EDGE.toFixed(2)}%`;
+        dom.lSumAdjEdge.textContent = `${actualHouseEdge.toFixed(2)}%`;
+        dom.lSumAdjEdge.style.color = avgExtraEdgePct === 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
+        dom.lSumEvUnitCost.textContent = `${lv.evLossUnits.toFixed(2)} 注`;
+        dom.lSumEdgeDelta.textContent = `+${avgExtraEdgePct.toFixed(2)}%`;
+        dom.lSumEdgeDelta.style.color = avgExtraEdgePct === 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
 
-        dom.lSumBaseEdge.textContent = `${BASE_HOUSE_EDGE.toFixed(2)}%`;
-        dom.lSumAdjEdge.textContent = `${adjEdge.toFixed(2)}%`;
-        dom.lSumAdjEdge.style.color = edgeDelta <= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
-        dom.lSumEdgeDelta.textContent = `${eSign}${edgeDelta.toFixed(2)}%`;
-        dom.lSumEdgeDelta.style.color = edgeDelta <= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
-
-        dom.lSumNet.textContent = `${nSign}${lv.totalNet.toFixed(1)} 注`;
-        dom.lSumNet.style.color = lv.totalNet >= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
-        dom.lSumWinRate.textContent = `${lv.handsPlayed} 局 · ${winRate}%`;
-        dom.lSumWlp.textContent = `${lv.wins} / ${lv.losses} / ${lv.pushes}`;
-        dom.lSumHelperRate.textContent = `${lv.helperFollowed} / ${lv.helperCount}`;
+        dom.lSumTurnoverNet.textContent = `${lv.totalTurnover.toFixed(1)} 注 / ${nSign}${lv.totalNet.toFixed(1)} 注`;
+        dom.lSumWinRate.textContent = `${lv.handsPlayed} 局 · ${lv.wins}/${lv.losses}/${lv.pushes}`;
+        dom.lSumAccRate.textContent = `${accRate}% (${lv.optimalDecisions}/${lv.totalDecisions})`;
+        dom.lSumSuboptCount.textContent = `${suboptList.length} 次`;
 
         if (!Array.isArray(lv.decisionLogs) || lv.decisionLogs.length === 0) {
           dom.lSumDecisionList.innerHTML = `<div class="surface-elevated log-item" style="justify-content:center;color:var(--text-muted);">尚無決策紀錄</div>`;
         } else {
           dom.lSumDecisionList.innerHTML = lv.decisionLogs.map((d, i) => {
-            const dSign = d.edgeImpact >= 0 ? '+' : '';
-            const dCol = d.edgeImpact <= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
-            const levTag = d.isHighLev ? ' · 高槓桿' : '';
+            const dCol = d.isMatched ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
+            const impactText = d.isMatched
+              ? '最佳解 (0.00 注)'
+              : `優勢 +${(d.evDelta * 100).toFixed(1)}% (-${d.evUnitLoss.toFixed(2)} 注)`;
             return `
               <div class="surface-elevated log-item">
                 <div>
                   <div style="font-weight:700;">#${i + 1} 第${d.handNo}局(手${d.handIdx}) · ${d.desc}</div>
-                  <div style="color:var(--text-muted);">選【${ACTION_NAMES[d.chosen]}】／最優【${ACTION_NAMES[d.optimal]}】· ΔEV ${(d.evDelta * 100).toFixed(1)}%${levTag}</div>
+                  <div style="color:var(--text-muted);">選【${ACTION_NAMES[d.chosen]}】／最優【${ACTION_NAMES[d.optimal]}】</div>
                 </div>
-                <span style="font-weight:700;color:${dCol};white-space:nowrap;">優勢 ${dSign}${d.edgeImpact.toFixed(2)}%</span>
+                <span style="font-weight:700;color:${dCol};white-space:nowrap;">${impactText}</span>
               </div>
             `;
           }).join('');
@@ -2366,27 +2641,29 @@
 
       function resetLiveSessionAndReshuffle() {
         const lv = state.live;
+        lv.totalTurnover = 0;
         lv.totalNet = 0;
         lv.handsPlayed = 0;
         lv.wins = 0;
         lv.losses = 0;
         lv.pushes = 0;
-        lv.helperCount = 0;
-        lv.helperFollowed = 0;
-        lv.edgeImpactSum = 0;
+        lv.totalDecisions = 0;
+        lv.optimalDecisions = 0;
+        lv.evLossUnits = 0;
+        lv.edgeImpactPctSum = 0;
         lv.decisionLogs = [];
         dom.liveSummaryModal.classList.add('hidden');
-        startNewLiveHand();
+        enterLiveBettingPhase();
       }
 
       /* =====================================================================
-         基本策略對照表渲染
+         澳門金沙基本策略對照表渲染
          ===================================================================== */
       function renderStrategyChart() {
         const groups = [
-          { title: '硬牌組合', items: MATRIX_SCENARIOS.filter(s => s.type === 'hard') },
-          { title: '軟牌組合', items: MATRIX_SCENARIOS.filter(s => s.type === 'soft') },
-          { title: '對子組合', items: MATRIX_SCENARIOS.filter(s => s.type === 'pair') }
+          { title: '硬牌組合（ENHC / ES10）', items: MATRIX_SCENARIOS.filter(s => s.type === 'hard') },
+          { title: '軟牌組合（S17）', items: MATRIX_SCENARIOS.filter(s => s.type === 'soft') },
+          { title: '對子組合（DAS / ENHC）', items: MATRIX_SCENARIOS.filter(s => s.type === 'pair') }
         ];
 
         dom.matrixChartBody.innerHTML = groups.map(g => `
@@ -2405,7 +2682,7 @@
                     <tr>
                       <td style="font-weight:700;background-color:var(--bg-surface-elevated);">${sc.desc}</td>
                       ${DEALER_UP_RANKS.map(u => {
-                        const opt = evaluateMatrixScenario(sc, u).optimal;
+                        const opt = evaluateMacauStrategy(sc, u).optimal;
                         return `<td class="m-${opt}" style="font-weight:600;">${ACTION_NAMES[opt]}</td>`;
                       }).join('')}
                     </tr>
@@ -2445,11 +2722,7 @@
             renderMatrixMode();
           }
         } else {
-          if (!state.live.hands || state.live.hands.length === 0) {
-            startNewLiveHand();
-          } else {
-            renderLiveMode();
-          }
+          renderLiveMode();
         }
       }
 
@@ -2463,6 +2736,14 @@
 
         dom.vibrationBtn.addEventListener('click', () => {
           setVibration(!state.vibrationEnabled);
+        });
+
+        dom.gestureGuideBtn.addEventListener('click', () => {
+          dom.gestureGuideModal.classList.remove('hidden');
+        });
+
+        dom.closeGestureBtn.addEventListener('click', () => {
+          dom.gestureGuideModal.classList.add('hidden');
         });
 
         dom.matrixChartBtn.addEventListener('click', () => {
@@ -2491,43 +2772,40 @@
           });
         }
 
-        dom.betDecBtn.addEventListener('click', () => {
-          state.live.betUnit = Math.max(1, state.live.betUnit - 1);
-          dom.betUnitVal.textContent = String(state.live.betUnit);
-        });
+        // 下注注碼調整（頂部與開局下注面板同步）
+        dom.topBetDecBtn.addEventListener('click', () => adjustBaseBet(-1, false));
+        dom.topBetIncBtn.addEventListener('click', () => adjustBaseBet(1, false));
+        dom.panelBetDecBtn.addEventListener('click', () => adjustBaseBet(-1, false));
+        dom.panelBetIncBtn.addEventListener('click', () => adjustBaseBet(1, false));
 
-        dom.betIncBtn.addEventListener('click', () => {
-          state.live.betUnit = Math.min(20, state.live.betUnit + 1);
-          dom.betUnitVal.textContent = String(state.live.betUnit);
-        });
+        for (const chipBtn of dom.quickChipBtns) {
+          chipBtn.addEventListener('click', () => {
+            const val = parseInt(chipBtn.dataset.chip, 10) || 1;
+            adjustBaseBet(val, true);
+          });
+        }
 
-        // 買保險：若莊家確實有 Blackjack 才提前結算；否則翻開/保留玩家回合繼續操作
+        dom.confirmBetDealBtn.addEventListener('click', confirmBetAndDealOpening);
+
+        // 澳門 ENHC 保險選擇：買保險或不買保險，均不會直接結束牌局，而是進入玩家操作回合
         dom.insuranceYesBtn.addEventListener('click', () => {
           const lv = state.live;
           if (lv.phase !== 'INSURANCE') return;
-          lv.insuranceBet = lv.betUnit * 0.5;
-          const ds = scoreHand(lv.dealerCards);
-          if (ds.isBlackjack) {
-            settleLiveRound(false, true);
-          } else {
-            lv.phase = 'PLAYER_TURN';
-            lv.feedbackMsg = '莊家非 Blackjack，請選擇手勢。';
-            renderLiveMode();
-          }
+          const insCost = lv.betUnit * 0.5;
+          lv.insuranceBet = insCost;
+          lv.totalTurnover += insCost;
+          lv.phase = 'PLAYER_TURN';
+          lv.feedbackMsg = `已購買保險（${insCost.toFixed(1)} 注），請選擇手勢繼續本局。`;
+          renderLiveMode();
         });
 
-        // 不買保險：若莊家確實有 Blackjack 才提前結算；否則正常進入玩家行動回合
         dom.insuranceNoBtn.addEventListener('click', () => {
           const lv = state.live;
           if (lv.phase !== 'INSURANCE') return;
-          const ds = scoreHand(lv.dealerCards);
-          if (ds.isBlackjack) {
-            settleLiveRound(false, true);
-          } else {
-            lv.phase = 'PLAYER_TURN';
-            lv.feedbackMsg = '莊家非 Blackjack，請選擇手勢。';
-            renderLiveMode();
-          }
+          lv.insuranceBet = 0;
+          lv.phase = 'PLAYER_TURN';
+          lv.feedbackMsg = '未買保險（澳門無暗牌制），請選擇手勢繼續本局。';
+          renderLiveMode();
         });
 
         dom.nextRoundBtn.addEventListener('click', () => {
@@ -2543,7 +2821,7 @@
             }
           } else {
             if (state.live.phase !== 'SETTLED') return;
-            startNewLiveHand();
+            enterLiveBettingPhase();
           }
         });
 
@@ -2570,11 +2848,13 @@
           if (
             !dom.matrixSummaryModal.classList.contains('hidden') ||
             !dom.liveSummaryModal.classList.contains('hidden') ||
-            !dom.matrixChartModal.classList.contains('hidden')
+            !dom.matrixChartModal.classList.contains('hidden') ||
+            !dom.gestureGuideModal.classList.contains('hidden')
           ) {
             if (e.key === 'Escape') {
               dom.liveSummaryModal.classList.add('hidden');
               dom.matrixChartModal.classList.add('hidden');
+              dom.gestureGuideModal.classList.add('hidden');
             }
             return;
           }
@@ -2596,7 +2876,7 @@
       setVibration(true);
       bindEvents();
       initMatrixCycle(true);
-      startNewLiveHand();
+      enterLiveBettingPhase();
       switchTopMode('matrix');
     })();
   </script>
