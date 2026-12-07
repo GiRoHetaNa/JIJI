@@ -325,13 +325,91 @@
       color: var(--text-primary);
     }
 
-    /* 開局下注面板 */
+    /* 開局下注與洗牌設定面板 */
     .betting-panel {
-      padding: 14px;
+      padding: 13px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
       border-color: var(--accent-blue);
+    }
+
+    .shuffle-config-box {
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .shuffle-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+
+    .shuffle-seg-group {
+      display: inline-flex;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .shuffle-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .shuffle-seg-btn.active {
+      background-color: var(--bg-pill);
+      color: var(--text-primary);
+    }
+
+    .threshold-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .threshold-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mini-step-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-pill);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-step-btn:active {
+      transform: scale(0.94);
     }
 
     .bet-stepper-row {
@@ -799,14 +877,14 @@
         <div id="matrixRoundDots" class="round-dots"></div>
       </div>
 
-      <!-- 實際遊玩狀態列（清楚顯示：總流水、累計損益、局數勝/負/平） -->
+      <!-- 實際遊玩狀態列（清楚顯示：洗牌模式/剩餘張數、基注 1~90、總流水、累計損益、局數勝/負/平） -->
       <div id="liveHeader" class="surface-card header-card hidden">
         <div class="header-row">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="badge" style="color: var(--accent-blue);">6 副牌 · 每局重洗</span>
+            <span id="liveShoeBadge" class="badge tabular-nums" style="color: var(--accent-blue);">6副 · 每局洗</span>
             <div style="display:inline-flex;align-items:center;gap:4px;" class="tabular-nums">
               <button id="topBetDecBtn" type="button" class="pill-btn" style="padding:2px 8px;min-height:26px;">-</button>
-              <span style="font-weight:700;padding:0 2px;">基注 <span id="topBetUnitVal">1</span></span>
+              <span style="font-weight:700;padding:0 2px;">注碼 <span id="topBetUnitVal">3</span></span>
               <button id="topBetIncBtn" type="button" class="pill-btn" style="padding:2px 8px;min-height:26px;">+</button>
             </div>
           </div>
@@ -857,37 +935,57 @@
 
       <!-- 2. 實際遊玩牌桌（澳門金沙 ENHC 規則） -->
       <section id="liveStage" class="stage-stack hidden">
-        <!-- Step 1: 每局開始先下注面板 -->
+        <!-- Step 1: 每局開始先下注與洗牌策略面板 -->
         <div id="liveBettingPanel" class="surface-card betting-panel">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
             <div>
-              <div style="font-size:11px;color:var(--text-muted);">澳門金沙 ENHC · 每局重洗 6 副牌</div>
+              <div style="font-size:11px;color:var(--text-muted);">澳門金沙 ENHC · 6 副牌（上限 90 注）</div>
               <div style="font-size:15px;font-weight:700;margin-top:2px;">請設定本局下注注碼</div>
             </div>
             <span class="badge tabular-nums" style="color:var(--accent-blue);">S17 · ES10 · BJ 3:2</span>
           </div>
 
+          <!-- 洗牌策略與剩餘張數門檻設定 -->
+          <div class="shuffle-config-box tabular-nums">
+            <div class="shuffle-top-row">
+              <span style="color:var(--text-secondary);font-weight:600;">洗牌方式</span>
+              <div class="shuffle-seg-group" role="group" aria-label="洗牌方式">
+                <button id="shufflePerRoundBtn" type="button" class="shuffle-seg-btn active">每局都洗</button>
+                <button id="shuffleUntilEmptyBtn" type="button" class="shuffle-seg-btn">用完再洗</button>
+              </div>
+            </div>
+
+            <div id="thresholdControlRow" class="threshold-row hidden">
+              <span>剩餘不足重洗門檻（剩 <strong id="shoeRemainingVal" style="color:var(--text-primary);">312</strong> 張）</span>
+              <div class="threshold-stepper">
+                <button id="thresholdDecBtn" type="button" class="mini-step-btn" aria-label="減少重洗門檻">-</button>
+                <strong id="thresholdVal" style="min-width:42px;text-align:center;color:var(--accent-blue);">20 張</strong>
+                <button id="thresholdIncBtn" type="button" class="mini-step-btn" aria-label="增加重洗門檻">+</button>
+              </div>
+            </div>
+          </div>
+
           <div class="bet-stepper-row tabular-nums">
             <button id="panelBetDecBtn" type="button" class="step-circle-btn" aria-label="減少注碼">-</button>
             <div style="text-align:center;">
-              <div style="font-size:11px;color:var(--text-muted);">本局下注金額</div>
+              <div style="font-size:11px;color:var(--text-muted);">本局下注金額（1 ~ 90 注）</div>
               <div style="font-size:22px;font-weight:700;color:var(--text-primary);">
-                <span id="panelBetAmountVal">1</span> <span style="font-size:13px;font-weight:600;color:var(--text-secondary);">注</span>
+                <span id="panelBetAmountVal">3</span> <span style="font-size:13px;font-weight:600;color:var(--text-secondary);">注</span>
               </div>
             </div>
             <button id="panelBetIncBtn" type="button" class="step-circle-btn" aria-label="增加注碼">+</button>
           </div>
 
           <div class="chip-row tabular-nums" id="quickChipRow">
-            <button type="button" class="chip-btn active-chip" data-chip="1">1 注</button>
-            <button type="button" class="chip-btn" data-chip="2">2 注</button>
-            <button type="button" class="chip-btn" data-chip="3">3 注</button>
+            <button type="button" class="chip-btn active-chip" data-chip="3">3 注</button>
+            <button type="button" class="chip-btn" data-chip="4">4 注</button>
             <button type="button" class="chip-btn" data-chip="5">5 注</button>
-            <button type="button" class="chip-btn" data-chip="10">10 注</button>
+            <button type="button" class="chip-btn" data-chip="12">12 注</button>
+            <button type="button" class="chip-btn" data-chip="18">18 注</button>
           </div>
 
           <button id="confirmBetDealBtn" type="button" class="primary-action-btn">
-            確認下注並發牌（1 注）
+            確認下注並發牌（3 注）
           </button>
         </div>
 
@@ -904,7 +1002,7 @@
           <div id="livePlayerCard" class="surface-card card-block">
             <div class="section-head">
               <span id="livePlayerHeaderLabel">玩家手牌</span>
-              <span id="liveActiveWagerBadge" class="badge tabular-nums">本手注碼 1.0 注</span>
+              <span id="liveActiveWagerBadge" class="badge tabular-nums">本手注碼 3.0 注</span>
             </div>
             <div id="livePlayerHands" class="stage-stack" style="gap:8px;"></div>
           </div>
@@ -912,7 +1010,7 @@
           <!-- 澳門規則保險提示列（莊家明牌 A 時詢問；選買或不買皆繼續進入玩家回合） -->
           <div id="insuranceBox" class="surface-elevated insurance-banner hidden">
             <div style="font-size:12px;line-height:1.4;">
-              <strong style="color:var(--accent-amber);">莊家明牌 A：是否購買保險（<span id="insCostLabel">0.5</span> 注）？</strong>
+              <strong style="color:var(--accent-amber);">莊家明牌 A：是否購買保險（<span id="insCostLabel">1.5</span> 注）？</strong>
               <div style="font-size:11px;color:var(--text-secondary);">澳門無暗牌制：選擇後將直接進入玩家操作回合。</div>
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -1065,7 +1163,7 @@
     <div class="surface-card modal-panel">
       <div class="modal-header">
         <div>
-          <div style="font-size:11px;color:var(--text-muted);">澳門金沙 ENHC · 6 副牌（每局重洗）</div>
+          <div style="font-size:11px;color:var(--text-muted);">澳門金沙 ENHC · 6 副牌</div>
           <h2 id="liveSummaryTitle" style="margin:2px 0 0;font-size:15px;">實戰結算與決策對賭場優勢的影響</h2>
         </div>
         <span class="badge" style="color:var(--accent-blue);">場次覆盤</span>
@@ -1139,10 +1237,10 @@
           <strong>4. 雙指（分牌 Split）：</strong> 補放等額注碼後比出「V」字雙指，將成對起手牌拆成兩手獨立進行。
         </div>
         <div class="surface-elevated" style="padding:10px 12px;">
-          <strong>5. 劃線（投降 Surrender · ES10）：</strong> 食指於牌後方橫向劃一線，放棄本局並取回一半注碼（澳門對莊家 10 允許早期投降）。
+          <strong>5. 劃線（投降 Surrender）：</strong> 食指於牌後方橫向劃一線，放棄本局並取回一半注碼（僅莊家明牌為 Ace 時不可投降）。
         </div>
         <div class="surface-elevated" style="padding:10px 12px;border-color:var(--accent-blue);">
-          <strong>澳門 ENHC 規則提醒：</strong> 莊家起手僅發 1 張明牌、無暗牌；玩家全部行動結束後莊家才補牌。對 10/A 時謹慎盲目加倍或分牌（除 8-8 遇 10 依 ES10 投降）。
+          <strong>澳門 ENHC 規則提醒：</strong> 莊家起手僅發 1 張明牌、無暗牌；玩家全部行動結束後莊家才補牌。對 10/A 時謹慎盲目加倍或分牌。
         </div>
       </div>
     </div>
@@ -1173,6 +1271,13 @@
       const DELAY_PLAYER  = 700;  // 玩家補牌／加倍／分牌間隔 700ms
       const DELAY_DEALER  = 900;  // 莊家補牌間隔 900ms
       const DELAY_SETTLE  = 1500; // 莊家補完牌後單局結算延遲 1500ms
+
+      /* 注碼與洗牌門檻邊界常數 */
+      const MIN_BET_UNIT = 1;
+      const MAX_BET_UNIT = 90;
+      const MIN_SHUFFLE_THRESHOLD = 0;
+      const MAX_SHUFFLE_THRESHOLD = 104;
+      const STEP_SHUFFLE_THRESHOLD = 5;
 
       /* =====================================================================
          常數與手勢名稱對應（澳門金沙 ENHC / ES10 / S17 規則）
@@ -1631,7 +1736,11 @@
         },
 
         live: {
-          betUnit: 1,
+          betUnit: 3,                 // 預設 3 注（範圍 1 ~ 90 注）
+          shuffleMode: 'per_round',   // 'per_round'（每局都洗） | 'until_empty'（用完再洗）
+          reshuffleThreshold: 20,     // 「用完再洗」剩餘張數不足此門檻時重洗（預設 20 張，可調）
+          didReshuffleThisRound: false,
+
           totalTurnover: 0, // 總流水（所有已投入注碼累計）
           totalNet: 0,      // 累計損益
           handsPlayed: 0,
@@ -1646,7 +1755,7 @@
 
           // 階段: 'BETTING' | 'OPENING_DEAL' | 'INSURANCE' | 'PLAYER_TURN' | 'DEALING_ANIM' | 'DEALER_TURN' | 'PENDING_SETTLE' | 'SETTLED'
           phase: 'BETTING',
-          shoe: [],
+          shoe: buildShuffledSixDecks(),
           dealerCards: [],
           hands: [],
           activeHandIdx: 0,
@@ -1680,6 +1789,7 @@
         matrixCycleLabel: document.getElementById('matrixCycleLabel'),
         matrixRoundDots: document.getElementById('matrixRoundDots'),
 
+        liveShoeBadge: document.getElementById('liveShoeBadge'),
         topBetDecBtn: document.getElementById('topBetDecBtn'),
         topBetIncBtn: document.getElementById('topBetIncBtn'),
         topBetUnitVal: document.getElementById('topBetUnitVal'),
@@ -1697,6 +1807,14 @@
 
         liveStage: document.getElementById('liveStage'),
         liveBettingPanel: document.getElementById('liveBettingPanel'),
+        shufflePerRoundBtn: document.getElementById('shufflePerRoundBtn'),
+        shuffleUntilEmptyBtn: document.getElementById('shuffleUntilEmptyBtn'),
+        thresholdControlRow: document.getElementById('thresholdControlRow'),
+        shoeRemainingVal: document.getElementById('shoeRemainingVal'),
+        thresholdDecBtn: document.getElementById('thresholdDecBtn'),
+        thresholdVal: document.getElementById('thresholdVal'),
+        thresholdIncBtn: document.getElementById('thresholdIncBtn'),
+
         panelBetDecBtn: document.getElementById('panelBetDecBtn'),
         panelBetIncBtn: document.getElementById('panelBetIncBtn'),
         panelBetAmountVal: document.getElementById('panelBetAmountVal'),
@@ -1977,14 +2095,22 @@
 
       /* =====================================================================
          模式二：實際遊玩（澳門金沙 ENHC / ES10 規則）
-         1. 每局開始先下注
-         2. 起手發牌（300ms 間隔：玩家第1張 -> 莊家明牌 -> 玩家第2張）
-         3. 玩家補牌／加倍／分牌（700ms 間隔）
-         4. 莊家補牌（900ms 間隔）
-         5. 莊家補完牌後慢 1500ms 揭曉單局結算，手動按下一局重新下注
+         - 注碼範圍 1 ~ 90 注，快捷籌碼 3 / 4 / 5 / 12 / 18
+         - 洗牌模式：每局都洗 vs 用完再洗（剩餘張數不足門檻時重洗，預設 20 張可調）
+         - 投降限制：僅在莊家明牌為 Ace 時不可投降，其餘起手兩張未分牌皆可投降
+         - 發牌與結算節奏：起手 300ms / 玩家 700ms / 莊家 900ms / 單局結算 1500ms
          ===================================================================== */
-      function updateBetControlsUI() {
+      function canSurrenderHand(hand, dealerUpCard, handsList) {
+        if (!hand || !Array.isArray(hand.cards) || hand.cards.length !== 2) return false;
+        if (Array.isArray(handsList) && handsList.length > 1) return false;
+        if (!dealerUpCard || normalizeTenRank(dealerUpCard.rank) === 'A') return false;
+        return true;
+      }
+
+      function updateShoeAndBetUI() {
         const lv = state.live;
+        const remCount = Array.isArray(lv.shoe) ? lv.shoe.length : 312;
+
         dom.topBetUnitVal.textContent = String(lv.betUnit);
         dom.panelBetAmountVal.textContent = String(lv.betUnit);
         dom.confirmBetDealBtn.textContent = `確認下注並發牌（${lv.betUnit} 注）`;
@@ -1994,13 +2120,45 @@
           const cVal = parseInt(chipBtn.dataset.chip, 10);
           chipBtn.classList.toggle('active-chip', cVal === lv.betUnit);
         }
+
+        const isUntilEmpty = lv.shuffleMode === 'until_empty';
+        dom.shufflePerRoundBtn.classList.toggle('active', !isUntilEmpty);
+        dom.shuffleUntilEmptyBtn.classList.toggle('active', isUntilEmpty);
+        dom.thresholdControlRow.classList.toggle('hidden', !isUntilEmpty);
+
+        dom.shoeRemainingVal.textContent = String(remCount);
+        dom.thresholdVal.textContent = `${lv.reshuffleThreshold} 張`;
+
+        if (isUntilEmpty) {
+          dom.liveShoeBadge.textContent = `6副 · 用完洗(剩${remCount}·門檻${lv.reshuffleThreshold})`;
+        } else {
+          dom.liveShoeBadge.textContent = '6副 · 每局洗';
+        }
       }
 
       function adjustBaseBet(deltaOrExact, isExact) {
         const lv = state.live;
         const nextVal = isExact ? deltaOrExact : (lv.betUnit + deltaOrExact);
-        lv.betUnit = Math.max(1, Math.min(20, nextVal));
-        updateBetControlsUI();
+        lv.betUnit = Math.max(MIN_BET_UNIT, Math.min(MAX_BET_UNIT, nextVal));
+        updateShoeAndBetUI();
+      }
+
+      function setShuffleMode(mode) {
+        const lv = state.live;
+        lv.shuffleMode = mode === 'until_empty' ? 'until_empty' : 'per_round';
+        if (lv.shuffleMode === 'until_empty' && (!Array.isArray(lv.shoe) || lv.shoe.length === 0)) {
+          lv.shoe = buildShuffledSixDecks();
+        }
+        updateShoeAndBetUI();
+      }
+
+      function adjustReshuffleThreshold(delta) {
+        const lv = state.live;
+        lv.reshuffleThreshold = Math.max(
+          MIN_SHUFFLE_THRESHOLD,
+          Math.min(MAX_SHUFFLE_THRESHOLD, lv.reshuffleThreshold + delta)
+        );
+        updateShoeAndBetUI();
       }
 
       function enterLiveBettingPhase() {
@@ -2013,10 +2171,11 @@
         lv.lastRoundNet = 0;
         lv.lastPerHandLines = [];
         lv.currentHelper = null;
+        lv.didReshuffleThisRound = false;
         lv.feedbackMsg = '請設定本局下注注碼並確認發牌。';
         lv.feedbackDelta = '';
 
-        updateBetControlsUI();
+        updateShoeAndBetUI();
         renderLiveMode();
       }
 
@@ -2024,6 +2183,7 @@
         const lv = state.live;
         if (!Array.isArray(lv.shoe) || lv.shoe.length === 0) {
           lv.shoe = buildShuffledSixDecks();
+          lv.didReshuffleThisRound = true;
         }
         return lv.shoe.pop();
       }
@@ -2071,8 +2231,7 @@
         if (opt === 'P' && !canSplitHand(hand)) {
           opt = sc.total >= 17 ? 'S' : 'H';
         }
-        // 澳門 ES10 僅允許對 10 早期投降（且為起手未分牌兩張）
-        if (opt === 'R' && (hand.cards.length !== 2 || state.live.hands.length > 1 || up !== '10')) {
+        if (opt === 'R' && !canSurrenderHand(hand, dealerUpCard, state.live.hands)) {
           opt = (sc.total >= 13 && upcardNumeric(up) <= 6) ? 'S' : 'H';
         }
         if (opt === 'D' && (hand.cards.length !== 2 || hand.isSplitAce)) {
@@ -2098,7 +2257,6 @@
           lv.optimalDecisions += 1;
         }
 
-        // 若偏離最佳決策，量化單次 EV 流失（注碼）與對整體場次賭場優勢的拉高幅度
         const evUnitLoss = isMatched ? 0 : (hand.wager * ref.evDelta);
         const edgePctImpact = isMatched ? 0 : (ref.evDelta * 100);
 
@@ -2127,7 +2285,16 @@
         const lv = state.live;
         if (lv.phase !== 'BETTING') return;
 
-        lv.shoe = buildShuffledSixDecks();
+        lv.didReshuffleThisRound = false;
+        if (lv.shuffleMode === 'per_round') {
+          lv.shoe = buildShuffledSixDecks();
+        } else {
+          if (!Array.isArray(lv.shoe) || lv.shoe.length < lv.reshuffleThreshold) {
+            lv.shoe = buildShuffledSixDecks();
+            lv.didReshuffleThisRound = true;
+          }
+        }
+
         const wager = lv.betUnit;
         lv.totalTurnover += wager;
 
@@ -2148,7 +2315,9 @@
         lv.lastRoundNet = 0;
         lv.lastPerHandLines = [];
         lv.currentHelper = null;
-        lv.feedbackMsg = '起手發牌中（澳門規則：莊家 1 張明牌、玩家 2 張明牌）...';
+        lv.feedbackMsg = lv.didReshuffleThisRound
+          ? '牌靴低於設定門檻，已自動重洗 6 副牌並開始起手發牌...'
+          : '起手發牌中（澳門規則：莊家 1 張明牌、玩家 2 張明牌）...';
         lv.feedbackDelta = '';
         renderLiveMode();
 
@@ -2169,7 +2338,6 @@
 
         const pScore = scoreHand(lv.hands[0].cards);
 
-        // 1. 莊家明牌為 A 且玩家非自然 21 點：詢問是否買保險
         if (d1.rank === 'A' && !pScore.isBlackjack) {
           lv.phase = 'INSURANCE';
           lv.feedbackMsg = '莊家明牌為 A，請決定是否買保險（買或不買皆繼續進入玩家行動）。';
@@ -2178,7 +2346,6 @@
           return;
         }
 
-        // 2. 玩家起手自然 Blackjack（21 點）：直接進入莊家補牌回合（澳門規則莊家仍需補第 2 張確認是否平手）
         if (pScore.isBlackjack) {
           lv.hands[0].isDone = true;
           lv.feedbackMsg = '玩家起手 Blackjack！輪到莊家發牌確認。';
@@ -2186,7 +2353,6 @@
           return;
         }
 
-        // 3. 進入玩家操作回合
         lv.phase = 'PLAYER_TURN';
         lv.feedbackMsg = '已發起手牌（莊家 1 張明牌），請選擇手勢。';
         lv.feedbackDelta = '';
@@ -2202,7 +2368,6 @@
 
         const hasActivePlayerHand = lv.hands.some(h => !h.isSurrendered && !scoreHand(h.cards).isBust);
 
-        // 澳門 ENHC：只要玩家有未爆牌且未投降的手牌（或玩家起手 BJ 需比對莊家第 2 張），莊家開始發第 2 張並補至 >= 17（S17）
         if (hasActivePlayerHand || playerNaturalBj) {
           lv.feedbackMsg = '輪到莊家補牌（軟 17 停牌）...';
           renderLiveMode();
@@ -2215,14 +2380,12 @@
           }
         }
 
-        // 計算本局最終損益前，先停頓 1500ms（1.5 秒）再揭曉單局結算
         lv.phase = 'PENDING_SETTLE';
         lv.feedbackMsg = '莊家補牌完成，核對牌面結算中...';
         renderLiveMode();
 
         await sleep(DELAY_SETTLE);
 
-        // 1.5 秒後正式揭曉本局結算結果
         finalizeAndShowLiveSettlement(playerNaturalBj);
       }
 
@@ -2237,7 +2400,6 @@
         let handPushCnt = 0;
         const perHandLines = [];
 
-        // 保險結算（莊家若最終為 2 張 21 點 Blackjack 賠 2:1，否則沒收保險注）
         if (lv.insuranceBet > 0) {
           if (dealerNaturalBj) {
             const insProfit = lv.insuranceBet * 2;
@@ -2449,8 +2611,7 @@
 
         if (action === 'R') {
           const dUp = lv.dealerCards[0];
-          // 澳門 ES10：僅允許起手兩張未分牌且莊家明牌為 10 點牌時投降
-          if (hand.cards.length !== 2 || lv.hands.length > 1 || !dUp || normalizeTenRank(dUp.rank) !== '10') return;
+          if (!canSurrenderHand(hand, dUp, lv.hands)) return;
           hand.isSurrendered = true;
           hand.isDone = true;
           await advanceToNextHandOrDealer();
@@ -2469,9 +2630,8 @@
 
       function renderLiveMode() {
         const lv = state.live;
-        updateBetControlsUI();
+        updateShoeAndBetUI();
 
-        // 頂部統計列（含總流水、累計損益、勝負平）
         dom.liveTurnoverVal.textContent = `${lv.totalTurnover.toFixed(1)} 注`;
         const netSign = lv.totalNet >= 0 ? '+' : '';
         dom.liveTotalNetVal.textContent = `${netSign}${lv.totalNet.toFixed(1)} 注`;
@@ -2482,7 +2642,6 @@
         dom.liveBettingPanel.classList.toggle('hidden', !isBetting);
         dom.liveTableArea.classList.toggle('hidden', isBetting);
 
-        // 下注階段時鎖定頂部基注微調與面板連動，已發牌後鎖定基注微調避免誤觸
         dom.topBetDecBtn.disabled = !isBetting;
         dom.topBetIncBtn.disabled = !isBetting;
 
@@ -2490,7 +2649,6 @@
           dom.insuranceBox.classList.add('hidden');
           dom.postHitHelperCard.classList.add('hidden');
 
-          // 僅在目前處於「實際遊玩」模式時，才覆蓋共用提示列與鎖定底部手勢鍵
           if (state.mode === 'live') {
             dom.settlementDetailBox.classList.add('hidden');
             dom.nextRoundContainer.classList.add('hidden');
@@ -2507,7 +2665,6 @@
           return;
         }
 
-        // 莊家手牌渲染（ENHC 起手僅 1 張明牌，玩家行動完才補後續牌）
         const dUp = lv.dealerCards[0];
         if (lv.dealerCards.length === 0) {
           dom.liveDealerScoreBadge.textContent = '等待發牌';
@@ -2525,7 +2682,6 @@
           dom.liveDealerCards.innerHTML = lv.dealerCards.map(c => renderPlayingCard(c)).join('');
         }
 
-        // 玩家手牌渲染
         const activeHand = lv.hands[lv.activeHandIdx] || lv.hands[0];
         dom.livePlayerHeaderLabel.textContent = lv.hands.length > 1
           ? `玩家手牌（分牌 ${lv.hands.length} 手 · 當前第 ${lv.activeHandIdx + 1} 手）`
@@ -2565,7 +2721,6 @@
 
         dom.insuranceBox.classList.toggle('hidden', lv.phase !== 'INSURANCE');
 
-        // 首次要牌後（3 張牌以上）即時策略分析卡
         const showHelper = lv.phase === 'PLAYER_TURN' && activeHand && activeHand.cards.length >= 3 && !activeHand.isDone;
         if (showHelper) {
           const visible = [];
@@ -2588,11 +2743,10 @@
           lv.currentHelper = null;
         }
 
-        // 底部五手勢按鈕可用狀態（澳門 ES10 僅對 10 開放投降）
         const canAct = lv.phase === 'PLAYER_TURN' && activeHand && !activeHand.isDone;
         const canDouble = canAct && activeHand.cards.length === 2 && !activeHand.isSplitAce;
         const canSplit = canAct && canSplitHand(activeHand);
-        const canSurrender = canAct && activeHand.cards.length === 2 && lv.hands.length === 1 && dUp && normalizeTenRank(dUp.rank) === '10';
+        const canSurrender = canAct && canSurrenderHand(activeHand, dUp, lv.hands);
 
         const allowMap = {
           H: canAct,
@@ -2613,7 +2767,6 @@
         dom.feedbackDeltaText.style.color = lv.lastRoundNet >= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
         dom.feedbackDeltaText.textContent = lv.phase === 'SETTLED' ? lv.feedbackDelta : '';
 
-        // 僅在 1500ms 延遲結束、進入 SETTLED 後顯示本局結算明細與下一局按鈕
         if (lv.phase === 'SETTLED') {
           dom.settlementDetailBox.classList.remove('hidden');
           dom.settlementPerHandText.textContent = lv.lastPerHandLines.join(' ｜ ');
@@ -2629,7 +2782,6 @@
         }
       }
 
-      /* 僅在手動按下「結算／重洗」時開啟場次總結與決策對賭場優勢的影響 */
       function openLiveSummaryModal() {
         const lv = state.live;
         const avgExtraEdgePct = lv.totalTurnover > 0
@@ -2679,6 +2831,7 @@
 
       function resetLiveSessionAndReshuffle() {
         const lv = state.live;
+        lv.shoe = buildShuffledSixDecks();
         lv.totalTurnover = 0;
         lv.totalNet = 0;
         lv.handsPlayed = 0;
@@ -2830,7 +2983,13 @@
           });
         }
 
-        // 下注注碼調整（頂部與開局下注面板同步）
+        // 洗牌方式與重洗門檻事件
+        dom.shufflePerRoundBtn.addEventListener('click', () => setShuffleMode('per_round'));
+        dom.shuffleUntilEmptyBtn.addEventListener('click', () => setShuffleMode('until_empty'));
+        dom.thresholdDecBtn.addEventListener('click', () => adjustReshuffleThreshold(-STEP_SHUFFLE_THRESHOLD));
+        dom.thresholdIncBtn.addEventListener('click', () => adjustReshuffleThreshold(STEP_SHUFFLE_THRESHOLD));
+
+        // 下注注碼調整（頂部與開局下注面板同步，1 ~ 90 注）
         dom.topBetDecBtn.addEventListener('click', () => adjustBaseBet(-1, false));
         dom.topBetIncBtn.addEventListener('click', () => adjustBaseBet(1, false));
         dom.panelBetDecBtn.addEventListener('click', () => adjustBaseBet(-1, false));
@@ -2838,14 +2997,13 @@
 
         for (const chipBtn of dom.quickChipBtns) {
           chipBtn.addEventListener('click', () => {
-            const val = parseInt(chipBtn.dataset.chip, 10) || 1;
+            const val = parseInt(chipBtn.dataset.chip, 10) || 3;
             adjustBaseBet(val, true);
           });
         }
 
         dom.confirmBetDealBtn.addEventListener('click', confirmBetAndDealOpening);
 
-        // 澳門 ENHC 保險選擇：買保險或不買保險，均不會直接結束牌局，而是進入玩家操作回合
         dom.insuranceYesBtn.addEventListener('click', () => {
           const lv = state.live;
           if (lv.phase !== 'INSURANCE') return;
