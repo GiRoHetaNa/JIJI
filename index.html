@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>邏輯反應與決策訓練器</title>
+  <title>21點雙模決策訓練與實戰模擬器</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
   <style>
     /* =========================================================================
-       低彩度護眼視覺權杖 (Dark Slate 預設 / Warm Paper 可切換)
+       低彩度護眼視覺權杖：預設深色霧灰，支援暖紙淺色切換
        ========================================================================= */
     :root {
       --bg-app: #1C1F22;
@@ -23,13 +23,13 @@
       --text-secondary: #8B949E;
       --text-muted: #69727C;
 
-      /* 降彩度語意色 */
-      --accent-blue: #6C859C;       /* 霧藍灰：重點數值與高槓桿脈衝 */
-      --accent-sage: #6B8E78;       /* 霧鼠尾草綠：正確決策與降偏 */
-      --accent-terracotta: #A66363; /* 霧陶土灰紅：失誤糾正提示 */
+      /* 低彩度語意色 */
+      --accent-blue: #6C859C;       /* 霧藍灰：基準值與高槓桿三連脈衝 */
+      --accent-sage: #6B8E78;       /* 霧鼠尾草綠：最優手勢與降偏 */
+      --accent-terracotta: #A66363; /* 霧陶土灰紅：偏差提示 */
       --accent-amber: #9E8762;      /* 霧暖沙色：次要提醒 */
 
-      /* 手機安全區域避讓 (iPhone 17 動態島與手勢列 / Pixel 10 狀態列) */
+      /* 手機狀態列與手勢列安全區域避讓變數 */
       --safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
       --safe-left: env(safe-area-inset-left, 0px);
@@ -71,14 +71,15 @@
       overscroll-behavior: none;
     }
 
+    /* 100dvh 視窗高度與安全區域鎖定 */
     .app-shell {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       width: 100%;
       height: 100dvh;
-      padding-top: max(14px, var(--safe-top));
-      padding-bottom: max(16px, var(--safe-bottom));
+      padding-top: max(10px, var(--safe-top));
+      padding-bottom: max(12px, var(--safe-bottom));
       padding-left: calc(var(--safe-left) + 14px);
       padding-right: calc(var(--safe-right) + 14px);
       max-width: 520px;
@@ -95,10 +96,10 @@
     .surface-elevated {
       background-color: var(--bg-surface-elevated);
       border: 1px solid var(--border-subtle);
-      border-radius: 14px;
+      border-radius: 12px;
     }
 
-    /* 高槓桿關鍵局 (ΔEV >= 4.8%) 三次霧藍灰微光脈衝動畫 */
+    /* 高槓桿關鍵局 (ΔEV >= 5.0%) 三次霧藍灰微光脈衝動畫 */
     @keyframes triplePulseBorder {
       0%, 100% {
         border-color: var(--border-strong);
@@ -106,7 +107,7 @@
       }
       14% {
         border-color: var(--accent-blue);
-        box-shadow: 0 0 0 4px rgba(108, 133, 156, 0.24);
+        box-shadow: 0 0 0 4px rgba(108, 133, 156, 0.26);
       }
       28% {
         border-color: var(--border-strong);
@@ -114,7 +115,7 @@
       }
       42% {
         border-color: var(--accent-blue);
-        box-shadow: 0 0 0 4px rgba(108, 133, 156, 0.24);
+        box-shadow: 0 0 0 4px rgba(108, 133, 156, 0.26);
       }
       56% {
         border-color: var(--border-strong);
@@ -122,7 +123,7 @@
       }
       70% {
         border-color: var(--accent-blue);
-        box-shadow: 0 0 0 4px rgba(108, 133, 156, 0.24);
+        box-shadow: 0 0 0 4px rgba(108, 133, 156, 0.26);
       }
       84% {
         border-color: var(--border-strong);
@@ -134,7 +135,7 @@
       animation: triplePulseBorder 1.35s ease-in-out 1;
     }
 
-    /* 底部大拇指手勢按鍵：消除連點放大延遲 */
+    /* 極簡線條手勢按鍵 */
     .action-btn {
       touch-action: manipulation;
       background-color: var(--bg-surface-elevated);
@@ -164,17 +165,24 @@
       border-color: var(--accent-terracotta);
     }
 
-    .pill-btn {
+    .pill-btn, .mode-tab {
       touch-action: manipulation;
       background-color: var(--bg-surface);
       border: 1px solid var(--border-subtle);
       color: var(--text-secondary);
       border-radius: 10px;
-      transition: background-color 0.15s ease, color 0.15s ease;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
-    .pill-btn:active {
+    .pill-btn:active, .mode-tab:active {
       background-color: var(--bg-pill);
+    }
+
+    .mode-tab.active {
+      background-color: var(--bg-pill);
+      border-color: var(--accent-blue);
+      color: var(--text-primary);
+      font-weight: 700;
     }
 
     .no-scrollbar::-webkit-scrollbar {
@@ -189,7 +197,28 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* 對照矩陣儲存格色塊 (低彩度統一樣式) */
+    /* 撲克牌卡樣式 */
+    .playing-card {
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      min-width: 44px;
+      padding: 6px 8px;
+      text-align: center;
+      line-height: 1.15;
+    }
+
+    .playing-card.red-suit {
+      color: var(--accent-terracotta);
+    }
+
+    .playing-card.face-down {
+      background-color: var(--bg-pill);
+      border-style: dashed;
+      color: var(--text-muted);
+    }
+
+    /* 對照矩陣色塊 */
     .cell-tap   { background-color: rgba(108, 133, 156, 0.16); color: var(--text-primary); }
     .cell-wave  { background-color: rgba(107, 142, 120, 0.20); color: var(--text-primary); }
     .cell-one   { background-color: rgba(158, 135, 98, 0.24);  color: var(--text-primary); }
@@ -199,24 +228,20 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- 頂部工具列與系統基準偏差率儀表 -->
-    <header class="shrink-0 space-y-2">
+    <!-- =======================================================================
+         頂部雙模分頁切換、工具列與狀態儀表
+         ======================================================================= -->
+    <header class="shrink-0 space-y-1.5">
       <div class="flex items-center justify-between gap-1.5">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <span id="roundBadge" class="px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums shrink-0" style="background-color: var(--bg-pill); color: var(--text-primary);">
-            01 / 13
-          </span>
-          <select id="focusSelect" aria-label="練習情境篩選" class="px-2 py-1 rounded-lg text-xs font-medium outline-none truncate" style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-secondary);">
-            <option value="all">綜合訓練</option>
-            <option value="hard">硬數值區間</option>
-            <option value="double_safe">單指與無暗數避險</option>
-            <option value="soft">軟數值節奏</option>
-            <option value="pairs">成對數值拆分</option>
-            <option value="early_stop">對10提前止損</option>
-          </select>
+        <div class="flex items-center gap-1 shrink-0" role="tablist" aria-label="21點模式切換">
+          <button id="tabMatrix" type="button" role="tab" aria-selected="true" class="mode-tab active px-2.5 py-1 text-xs">
+            矩陣邏輯
+          </button>
+          <button id="tabLive" type="button" role="tab" aria-selected="false" class="mode-tab px-2.5 py-1 text-xs">
+            實際遊玩
+          </button>
         </div>
 
-        <!-- 右側圓角膠囊按鈕：震動 / 暖紙 / 手勢 / 對照 -->
         <div class="flex items-center gap-1 shrink-0">
           <button id="cueToggleBtn" type="button" class="pill-btn px-2 py-1 text-[11px] font-medium tabular-nums">
             震動:開
@@ -233,18 +258,38 @@
         </div>
       </div>
 
-      <!-- 系統基準偏差率與 13 局分段指示點 -->
-      <div class="surface-card px-3 py-2">
+      <!-- 矩陣模式：13 局計數與系統基準偏差率 -->
+      <div id="matrixHeaderCard" class="surface-card px-3 py-2">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="roundBadge" class="px-2 py-0.5 rounded-md text-xs font-semibold tabular-nums shrink-0" style="background-color: var(--bg-pill); color: var(--text-primary);">
+              01 / 13
+            </span>
+            <select id="focusSelect" aria-label="訓練情境篩選" class="px-2 py-0.5 rounded-md text-[11px] font-medium outline-none truncate" style="background-color: var(--bg-surface-elevated); border: 1px solid var(--border-subtle); color: var(--text-secondary);">
+              <option value="all">綜合訓練</option>
+              <option value="hard">硬數值區間</option>
+              <option value="double_safe">單指與無暗數避險</option>
+              <option value="soft">軟數值節奏</option>
+              <option value="pairs">成對數值拆分</option>
+              <option value="early_stop">對10提前止損</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs tabular-nums shrink-0" style="color: var(--text-secondary);">
+            <span>連對 <strong id="comboVal" style="color: var(--text-primary);">0</strong></span>
+            <span><strong id="rtVal" style="color: var(--text-primary);">0.0</strong>s</span>
+          </div>
+        </div>
+
         <div class="flex items-center justify-between text-xs tabular-nums mb-1.5">
           <div class="flex items-center gap-1.5">
             <span style="color: var(--text-muted);">系統基準偏差率</span>
             <span id="deviationVal" class="font-bold text-sm" style="color: var(--accent-sage);">0.27%</span>
             <span class="text-[11px]" style="color: var(--text-muted);">(底線 0.27%)</span>
           </div>
-          <div class="flex items-center gap-2.5" style="color: var(--text-secondary);">
-            <span>連對 <strong id="comboVal" style="color: var(--text-primary);">0</strong></span>
-            <span><strong id="rtVal" style="color: var(--text-primary);">0.0</strong>s</span>
-          </div>
+          <span id="cycleSubBadge" class="text-[11px] font-medium" style="color: var(--text-muted);">
+            第 1 輪 · 不重複洗牌池
+          </span>
         </div>
 
         <div class="w-full h-1.5 rounded-full overflow-hidden mb-1.5" style="background-color: var(--bg-pill);">
@@ -253,51 +298,155 @@
 
         <div id="roundDots" class="grid grid-cols-13 gap-1"></div>
       </div>
+
+      <!-- 實際遊玩模式：6 副牌（每局重洗）、注碼調整、戰績與「結算／重洗」 -->
+      <div id="liveHeaderCard" class="surface-card px-3 py-2 hidden">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold" style="background-color: var(--bg-pill); color: var(--accent-blue);">
+              6 副牌 · 每局重洗
+            </span>
+            <div class="flex items-center gap-1 text-xs tabular-nums">
+              <button id="betMinusBtn" type="button" class="pill-btn w-6 h-6 flex items-center justify-center text-xs font-bold">-</button>
+              <span class="px-1.5 font-semibold" style="color: var(--text-primary);">注 <span id="betUnitVal">1</span></span>
+              <button id="betPlusBtn" type="button" class="pill-btn w-6 h-6 flex items-center justify-center text-xs font-bold">+</button>
+            </div>
+          </div>
+
+          <button id="settleResetBtn" type="button" class="pill-btn px-2.5 py-1 text-[11px] font-semibold shrink-0" style="color: var(--accent-amber);">
+            結算／重洗
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between text-xs tabular-nums">
+          <div>
+            <span style="color: var(--text-muted);">累計損益 </span>
+            <strong id="liveNetUnitsVal" class="text-sm" style="color: var(--accent-sage);">+0.0 注</strong>
+          </div>
+          <div id="liveRecordVal" class="text-[11px]" style="color: var(--text-secondary);">
+            0 局 · 勝 0 / 負 0 / 平 0
+          </div>
+        </div>
+      </div>
     </header>
 
-    <!-- 中央極簡數值閃卡主區 -->
-    <main class="flex-1 flex flex-col justify-center gap-3 my-2 min-h-0">
-      <!-- 對照基準值卡片 -->
-      <div id="refCard" class="surface-card p-4 text-center relative">
-        <div class="flex items-center justify-between text-[11px] mb-1">
-          <span style="color: var(--text-muted);">對照基準值</span>
-          <span id="leverageTag" class="px-2 py-0.5 rounded-md font-medium opacity-0 transition-opacity duration-200" style="background-color: rgba(108, 133, 156, 0.18); color: var(--accent-blue);">
-            高槓桿決策 (3次提示)
-          </span>
+    <!-- =======================================================================
+         中央主區：矩陣閃卡 / 實際遊玩牌桌與第 3 張牌即時分析卡
+         ======================================================================= -->
+    <main class="flex-1 flex flex-col justify-center gap-2 my-1.5 min-h-0 overflow-y-auto no-scrollbar">
+      <!-- 【矩陣邏輯主卡】 -->
+      <div id="matrixStage" class="flex flex-col gap-2">
+        <div id="refCard" class="surface-card p-3.5 text-center relative">
+          <div class="flex items-center justify-between text-[11px] mb-0.5">
+            <span style="color: var(--text-muted);">對照基準值</span>
+            <span id="leverageTag" class="px-2 py-0.5 rounded-md font-medium opacity-0 transition-opacity duration-200" style="background-color: rgba(108, 133, 156, 0.18); color: var(--accent-blue);">
+              高槓桿警報 (3次提示)
+            </span>
+          </div>
+          <div id="refValue" class="text-4xl font-bold tracking-tight tabular-nums py-0.5" style="color: var(--accent-blue);">
+            10
+          </div>
+          <div class="text-[11px] mt-0.5" style="color: var(--text-muted);">
+            無暗數基準 · 對10提前止損 · 軟17停止 · 拆分後單指加倍
+          </div>
         </div>
-        <div id="refValue" class="text-4xl font-bold tracking-tight tabular-nums py-1" style="color: var(--accent-blue);">
-          10
+
+        <div class="surface-card p-3.5">
+          <div class="flex items-center justify-between text-[11px] mb-2">
+            <span style="color: var(--text-muted);">持有組合</span>
+            <span id="comboSummaryTag" class="px-2 py-0.5 rounded-md font-medium tabular-nums" style="background-color: var(--bg-pill); color: var(--text-secondary);">
+              成對數值 (硬 16)
+            </span>
+          </div>
+          <div id="unitBlocks" class="grid grid-cols-2 gap-2.5"></div>
         </div>
       </div>
 
-      <!-- 持有組合卡片 -->
-      <div class="surface-card p-4">
-        <div class="flex items-center justify-between text-[11px] mb-2.5">
-          <span style="color: var(--text-muted);">持有組合</span>
-          <span id="comboSummaryTag" class="px-2 py-0.5 rounded-md font-medium tabular-nums" style="background-color: var(--bg-pill); color: var(--text-secondary);">
-            成對數值 (硬 16)
-          </span>
+      <!-- 【實際遊玩牌桌主卡】 -->
+      <div id="liveStage" class="flex flex-col gap-2 hidden">
+        <!-- 莊家區域 -->
+        <div class="surface-card px-3 py-2.5">
+          <div class="flex items-center justify-between text-[11px] mb-1.5">
+            <span style="color: var(--text-muted);">莊家手牌（軟17停牌 · BJ 3:2）</span>
+            <span id="dealerScoreTag" class="px-2 py-0.5 rounded-md font-semibold tabular-nums" style="background-color: var(--bg-pill); color: var(--text-secondary);">
+              明牌 ?
+            </span>
+          </div>
+          <div id="dealerCardsRow" class="flex items-center gap-1.5 min-h-[42px]"></div>
         </div>
 
-        <div id="unitBlocks" class="grid grid-cols-2 gap-2.5">
-          <div class="surface-elevated py-4 rounded-xl text-center text-2xl font-bold tabular-nums">8</div>
-          <div class="surface-elevated py-4 rounded-xl text-center text-2xl font-bold tabular-nums">8</div>
+        <!-- 玩家手牌區域（支援分牌多手顯示） -->
+        <div id="playerTableCard" class="surface-card px-3 py-2.5">
+          <div class="flex items-center justify-between text-[11px] mb-1.5">
+            <span id="playerHandTitle" style="color: var(--text-muted);">玩家手牌</span>
+            <span id="playerWagerTag" class="px-2 py-0.5 rounded-md font-semibold tabular-nums" style="background-color: var(--bg-pill); color: var(--text-primary);">
+              注碼 1.0 注
+            </span>
+          </div>
+          <div id="playerHandsContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- 保險詢問橫幅（僅當莊家明牌為 A 且玩家非起手 BJ 時顯示） -->
+        <div id="insuranceBar" class="surface-elevated px-3 py-2 hidden items-center justify-between gap-2 text-xs">
+          <span style="color: var(--accent-amber); font-weight: 600;">莊家明牌 A：是否投保？</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="buyInsuranceBtn" type="button" class="pill-btn px-2.5 py-1 text-[11px] font-bold" style="color: var(--accent-amber); border-color: var(--accent-amber);">
+              買保險 (0.5注)
+            </button>
+            <button id="skipInsuranceBtn" type="button" class="pill-btn px-2.5 py-1 text-[11px] font-semibold">
+              不買
+            </button>
+          </div>
+        </div>
+
+        <!-- 首次要牌後（第 3 張牌及後續第二次抉擇起）自動展開的即時機率與建議卡 -->
+        <div id="postHitHelperCard" class="surface-elevated px-3 py-2 hidden">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="helperDecisionStageTag" class="text-[11px] font-semibold" style="color: var(--accent-blue);">
+              首次要牌後 · 第 2 次抉擇即時分析
+            </span>
+            <span id="helperRecBadge" class="px-2 py-0.5 rounded text-[11px] font-bold" style="background-color: rgba(107, 142, 120, 0.22); color: var(--accent-sage);">
+              建議：揮（停牌）
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px] tabular-nums">
+            <div class="px-2 py-1 rounded-lg" style="background-color: var(--bg-surface);">
+              <div style="color: var(--text-muted);">再要牌爆牌率</div>
+              <div id="helperBustRate" class="font-bold mt-0.5" style="color: var(--text-primary);">0.0%</div>
+            </div>
+            <div class="px-2 py-1 rounded-lg" style="background-color: var(--bg-surface);">
+              <div style="color: var(--text-muted);">要牌 EV</div>
+              <div id="helperHitEv" class="font-bold mt-0.5" style="color: var(--text-primary);">+0.00</div>
+            </div>
+            <div class="px-2 py-1 rounded-lg" style="background-color: var(--bg-surface);">
+              <div style="color: var(--text-muted);">停牌 EV</div>
+              <div id="helperStandEv" class="font-bold mt-0.5" style="color: var(--text-primary);">+0.00</div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- 決策解析與損益差值提示區 -->
-      <div id="feedbackBox" class="surface-elevated px-3.5 py-2.5 min-h-[54px] flex items-center justify-between gap-2 text-xs leading-relaxed">
+      <!-- 決策解析 / 牌局結果提示區 -->
+      <div id="feedbackBox" class="surface-elevated px-3.5 py-2 min-h-[48px] flex items-center justify-between gap-2 text-xs leading-relaxed">
         <span id="feedbackText" style="color: var(--text-secondary);">
-          無暗數基準、對 10 提前止損、軟 17 停止、拆分後允許單指加倍。
+          請依據當前數值與策略選擇最優手勢。
         </span>
         <span id="evDeltaBadge" class="shrink-0 font-semibold tabular-nums" style="color: var(--accent-blue);"></span>
       </div>
+
+      <!-- 實際遊玩本局結束後的「下一局（重新洗牌）」按鈕列 -->
+      <div id="liveNextHandBar" class="hidden">
+        <button id="nextHandBtn" type="button" class="w-full py-2.5 rounded-xl text-xs font-bold transition-transform active:scale-[0.98]" style="background-color: var(--accent-blue); color: #16191D;">
+          下一局（6 副牌重新洗牌）
+        </button>
+      </div>
     </main>
 
-    <!-- 底部大拇指 5 顆極簡 1.5px 線條手勢操作鍵 -->
+    <!-- =======================================================================
+         底部 5 顆極簡 1.5px 線條手勢鍵（共用同一套手勢按鍵）
+         ======================================================================= -->
     <footer class="shrink-0">
       <div class="grid grid-cols-5 gap-2">
-        <!-- 1. 點 (Tap / H) -->
         <button id="btn-H" data-action="H" type="button" aria-label="點" class="action-btn py-2.5 flex flex-col items-center justify-center gap-1">
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 4v10" />
@@ -308,7 +457,6 @@
           <span class="text-[11px] font-medium leading-none">點</span>
         </button>
 
-        <!-- 2. 揮 (Wave / S) -->
         <button id="btn-S" data-action="S" type="button" aria-label="揮" class="action-btn py-2.5 flex flex-col items-center justify-center gap-1">
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M8 12V7.5a1.25 1.25 0 0 1 2.5 0V11" />
@@ -320,7 +468,6 @@
           <span class="text-[11px] font-medium leading-none">揮</span>
         </button>
 
-        <!-- 3. 單指 (Single / D) -->
         <button id="btn-D" data-action="D" type="button" aria-label="單指" class="action-btn py-2.5 flex flex-col items-center justify-center gap-1">
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10.5 12V5.5a1.5 1.5 0 0 1 3 0V12" />
@@ -330,7 +477,6 @@
           <span class="text-[11px] font-medium leading-none">單指</span>
         </button>
 
-        <!-- 4. 雙指 (Split / P) -->
         <button id="btn-P" data-action="P" type="button" aria-label="雙指" class="action-btn py-2.5 flex flex-col items-center justify-center gap-1">
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M10.5 12.5L8.2 5.8a1.4 1.4 0 0 1 2.7-.8l1.6 6.2" />
@@ -340,7 +486,6 @@
           <span class="text-[11px] font-medium leading-none">雙指</span>
         </button>
 
-        <!-- 5. 劃線 (Line / R) -->
         <button id="btn-R" data-action="R" type="button" aria-label="劃線" class="action-btn py-2.5 flex flex-col items-center justify-center gap-1">
           <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 4.5v9" />
@@ -355,14 +500,14 @@
   </div>
 
   <!-- =========================================================================
-       13 局循環自動結算報告 Modal
+       13 局循環結算 Modal（矩陣邏輯模式）
        ========================================================================= -->
   <div id="settlementModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background-color: rgba(15, 17, 20, 0.74);">
     <div class="surface-card w-full max-w-md max-h-[86dvh] flex flex-col overflow-hidden">
       <div class="px-4 py-3.5 flex items-center justify-between" style="border-bottom: 1px solid var(--border-subtle);">
         <div>
-          <div class="text-xs font-medium" style="color: var(--text-muted);">13 局循環結算報告</div>
-          <h2 class="text-base font-bold" style="color: var(--text-primary);">本輪基準偏差與最佳降偏 Top 5</h2>
+          <div class="text-xs font-medium" style="color: var(--text-muted);">13 局循環結算</div>
+          <h2 class="text-base font-bold" style="color: var(--text-primary);">本輪基準偏差與最佳降優 Top 5</h2>
         </div>
         <span id="cycleNumberBadge" class="px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums" style="background-color: var(--bg-pill); color: var(--accent-blue);">
           第 1 輪
@@ -370,33 +515,31 @@
       </div>
 
       <div class="p-4 overflow-y-auto no-scrollbar space-y-4 flex-1">
-        <!-- 核心結算四項數據 -->
         <div class="grid grid-cols-2 gap-2 text-center tabular-nums">
           <div class="surface-elevated p-2.5">
             <div class="text-[11px]" style="color: var(--text-muted);">最終基準偏差率</div>
             <div id="settleDeviation" class="text-base font-bold mt-0.5" style="color: var(--accent-sage);">0.27%</div>
-            <div class="text-[10px]" style="color: var(--text-muted);">理想底線 0.27%</div>
+            <div id="settleNetDelta" class="text-[10px]" style="color: var(--text-muted);">淨偏差變化 0.00%</div>
           </div>
           <div class="surface-elevated p-2.5">
-            <div class="text-[11px]" style="color: var(--text-muted);">累計守住損益 (EV)</div>
+            <div class="text-[11px]" style="color: var(--text-muted);">累計守住損益 (ΔEV)</div>
             <div id="settleSavedEv" class="text-base font-bold mt-0.5" style="color: var(--accent-blue);">+0.0%</div>
             <div id="settleAcc" class="text-[10px]" style="color: var(--text-muted);">首選準確率 100%</div>
           </div>
           <div class="surface-elevated p-2.5">
-            <div class="text-[11px]" style="color: var(--text-muted);">平均反應毫秒</div>
+            <div class="text-[11px]" style="color: var(--text-muted);">平均反應耗時</div>
             <div id="settleRtMs" class="text-base font-bold mt-0.5" style="color: var(--text-primary);">0 ms</div>
           </div>
           <div class="surface-elevated p-2.5">
-            <div class="text-[11px]" style="color: var(--text-muted);">高槓桿關鍵局</div>
+            <div class="text-[11px]" style="color: var(--text-muted);">高槓桿關鍵局命中</div>
             <div id="settleHighLevCount" class="text-base font-bold mt-0.5" style="color: var(--text-primary);">0 / 0</div>
           </div>
         </div>
 
-        <!-- 最佳降偏 Top 5 關鍵局 -->
         <div>
           <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold" style="color: var(--text-primary);">最佳降偏 Top 5 關鍵局</span>
-            <span class="text-[11px]" style="color: var(--text-muted);">依單局守住 ΔEV 排序</span>
+            <span class="text-xs font-semibold" style="color: var(--text-primary);">最佳降優 Top 5 關鍵局</span>
+            <span class="text-[11px]" style="color: var(--text-muted);">依單局降優 ΔEV 排序</span>
           </div>
           <div id="top5List" class="space-y-2"></div>
         </div>
@@ -404,21 +547,68 @@
 
       <div class="p-3.5" style="border-top: 1px solid var(--border-subtle);">
         <button id="nextCycleBtn" type="button" class="w-full py-3 rounded-xl text-sm font-bold transition-transform active:scale-[0.98]" style="background-color: var(--accent-blue); color: #16191D;">
-          進入下一輪 13 局訓練
+          開始下一輪（13 局）
         </button>
       </div>
     </div>
   </div>
 
   <!-- =========================================================================
-       極簡線條手勢圖示對照表 Modal
+       實際遊玩「結算／重洗」Modal
+       ========================================================================= -->
+  <div id="liveSummaryModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background-color: rgba(15, 17, 20, 0.74);">
+    <div class="surface-card w-full max-w-md max-h-[84dvh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3.5 flex items-center justify-between" style="border-bottom: 1px solid var(--border-subtle);">
+        <div>
+          <div class="text-xs font-medium" style="color: var(--text-muted);">實際遊玩 · 6 副牌（每局重洗）</div>
+          <h2 class="text-base font-bold" style="color: var(--text-primary);">本段實戰盈虧與戰績結算</h2>
+        </div>
+        <span class="px-2.5 py-1 rounded-lg text-xs font-semibold" style="background-color: var(--bg-pill); color: var(--accent-blue);">
+          實戰統計
+        </span>
+      </div>
+
+      <div class="p-4 overflow-y-auto no-scrollbar space-y-3 flex-1">
+        <div class="grid grid-cols-2 gap-2 text-center tabular-nums">
+          <div class="surface-elevated p-3">
+            <div class="text-[11px]" style="color: var(--text-muted);">累計淨損益</div>
+            <div id="sumNetUnits" class="text-lg font-bold mt-0.5" style="color: var(--accent-sage);">+0.0 注</div>
+          </div>
+          <div class="surface-elevated p-3">
+            <div class="text-[11px]" style="color: var(--text-muted);">總局數 / 勝率</div>
+            <div id="sumHandsWinRate" class="text-lg font-bold mt-0.5" style="color: var(--text-primary);">0 局 · 0%</div>
+          </div>
+          <div class="surface-elevated p-2.5">
+            <div class="text-[11px]" style="color: var(--text-muted);">勝 / 負 / 平手</div>
+            <div id="sumWLP" class="text-sm font-bold mt-0.5" style="color: var(--text-primary);">0 / 0 / 0</div>
+          </div>
+          <div class="surface-elevated p-2.5">
+            <div class="text-[11px]" style="color: var(--text-muted);">第 3 張牌後建議跟隨</div>
+            <div id="sumHelperFollow" class="text-sm font-bold mt-0.5" style="color: var(--accent-blue);">0 / 0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3.5 grid grid-cols-2 gap-2" style="border-top: 1px solid var(--border-subtle);">
+        <button id="continueLiveBtn" type="button" class="pill-btn py-2.5 text-xs font-bold" style="color: var(--text-primary);">
+          繼續本段遊玩
+        </button>
+        <button id="resetLiveBtn" type="button" class="py-2.5 rounded-xl text-xs font-bold transition-transform active:scale-[0.98]" style="background-color: var(--accent-blue); color: #16191D;">
+          重洗歸零開始
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       極簡線條手勢說明 Modal
        ========================================================================= -->
   <div id="gestureModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background-color: rgba(15, 17, 20, 0.74);">
     <div class="surface-card w-full max-w-md max-h-[86dvh] flex flex-col overflow-hidden">
       <div class="px-4 py-3 flex items-center justify-between" style="border-bottom: 1px solid var(--border-subtle);">
         <div>
-          <h2 class="text-sm font-bold" style="color: var(--text-primary);">極簡線條手勢圖示對照表</h2>
-          <p class="text-[11px]" style="color: var(--text-muted);">五種線條符號對應的決策邏輯與快捷鍵</p>
+          <h2 class="text-sm font-bold" style="color: var(--text-primary);">五種線條手勢對照說明</h2>
+          <p class="text-[11px]" style="color: var(--text-muted);">支援點擊下方手勢鍵或鍵盤快捷鍵 H / S / D / P / R</p>
         </div>
         <button id="closeGestureBtn" type="button" class="pill-btn px-2.5 py-1 text-xs font-semibold" style="color: var(--text-primary);">
           關閉
@@ -433,8 +623,8 @@
             </svg>
           </div>
           <div>
-            <div class="font-bold" style="color: var(--text-primary);">點（Tap · 快捷鍵 H）</div>
-            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">向下輕點波紋：繼續追加一項數值。適用於低數值區間或無暗數規則下的防禦性推進。</div>
+            <div class="font-bold" style="color: var(--text-primary);">點（要牌 · 快捷鍵 H）</div>
+            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">向莊家再要一張牌；拿到第 3 張牌後若未爆牌，將展開即時爆牌率與 EV 建議。</div>
           </div>
         </div>
 
@@ -445,8 +635,8 @@
             </svg>
           </div>
           <div>
-            <div class="font-bold" style="color: var(--text-primary);">揮（Wave · 快捷鍵 S）</div>
-            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">水平擺動手掌：鎖定目前組合總和，不再追加數值，等待對照基準展開。</div>
+            <div class="font-bold" style="color: var(--text-primary);">揮（停牌 · 快捷鍵 S）</div>
+            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">鎖定目前手牌點數不再要牌，換莊家補牌至 17 點以上並結算勝負。</div>
           </div>
         </div>
 
@@ -457,8 +647,8 @@
             </svg>
           </div>
           <div>
-            <div class="font-bold" style="color: var(--text-primary);">單指（Single · 快捷鍵 D）</div>
-            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">豎起單指：在優勢區間將權重擴大為兩倍，並僅追加最後一項數值。</div>
+            <div class="font-bold" style="color: var(--text-primary);">單指（加倍 · 快捷鍵 D）</div>
+            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">起手兩張牌（或分牌後首決策）追加一倍注碼，僅補一張牌即停牌。</div>
           </div>
         </div>
 
@@ -469,8 +659,8 @@
             </svg>
           </div>
           <div>
-            <div class="font-bold" style="color: var(--text-primary);">雙指（Split · 快捷鍵 P）</div>
-            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">雙指分開呈 V 型：將成對數值拆分為兩組獨立序列（拆分後支援單指加倍）。</div>
+            <div class="font-bold" style="color: var(--text-primary);">雙指（分牌 · 快捷鍵 P）</div>
+            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">起手兩張相同點數牌拆成兩手獨立進行（分 A 各補一張，分後 21 點算一般 21 點）。</div>
           </div>
         </div>
 
@@ -481,8 +671,8 @@
             </svg>
           </div>
           <div>
-            <div class="font-bold" style="color: var(--text-primary);">劃線（Line · 快捷鍵 R）</div>
-            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">橫向劃過基準線：對 10 提前止損，立即結束本局並保留一半權重，減少劣勢虧損。</div>
+            <div class="font-bold" style="color: var(--text-primary);">劃線（投降 · 快捷鍵 R）</div>
+            <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">起手兩張牌階段放棄本局並退回一半注碼（莊家明牌為 A 時不開放投降）。</div>
           </div>
         </div>
       </div>
@@ -490,7 +680,7 @@
   </div>
 
   <!-- =========================================================================
-       全情境最優決策矩陣對照表 Modal (點 / 揮 / 單指 / 雙指 / 劃線)
+       全情境最優決策矩陣對照表 Modal
        ========================================================================= -->
   <div id="matrixModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" style="background-color: rgba(15, 17, 20, 0.74);">
     <div class="surface-card w-full max-w-lg max-h-[88dvh] flex flex-col overflow-hidden">
@@ -504,13 +694,12 @@
         </button>
       </div>
 
-      <!-- 色塊圖例 -->
       <div class="px-4 py-2 flex flex-wrap gap-1.5 text-[11px]" style="border-bottom: 1px solid var(--border-subtle);">
-        <span class="px-2 py-0.5 rounded cell-tap font-medium">點：追加</span>
-        <span class="px-2 py-0.5 rounded cell-wave font-medium">揮：停止</span>
-        <span class="px-2 py-0.5 rounded cell-one font-medium">單指：加倍</span>
-        <span class="px-2 py-0.5 rounded cell-split font-medium">雙指：拆分</span>
-        <span class="px-2 py-0.5 rounded cell-line font-medium">劃線：提前止損</span>
+        <span class="px-2 py-0.5 rounded cell-tap font-medium">點</span>
+        <span class="px-2 py-0.5 rounded cell-wave font-medium">揮</span>
+        <span class="px-2 py-0.5 rounded cell-one font-medium">單指</span>
+        <span class="px-2 py-0.5 rounded cell-split font-medium">雙指</span>
+        <span class="px-2 py-0.5 rounded cell-line font-medium">劃線</span>
       </div>
 
       <div id="matrixContent" class="p-3.5 overflow-y-auto no-scrollbar space-y-4 text-[11px] tabular-nums flex-1"></div>
@@ -520,7 +709,7 @@
   <script>
     /**
      * =========================================================================
-     * 精算策略引擎與決策損益差值 (ΔEV) 計算模組
+     * 共用常數與策略核心
      * =========================================================================
      */
     const GESTURE_LABELS = {
@@ -531,10 +720,13 @@
       R: '劃線'
     };
 
+    const BASELINE_DEVIATION = 0.27;
+    const CYCLE_ROUNDS = 13;
+    const HIGH_LEVERAGE_THRESHOLD = 0.050; // ΔEV >= 5.0% 觸發三連震與三連微光脈衝
+
     const REF_VALUES = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
 
     const COMBO_TEMPLATES = [
-      // 成對數值 (Paired Values)
       { id: 'P_AA', type: 'pair', u1: 'A', u2: 'A', label: 'A · A', tag: '成對數值 (A-A)' },
       { id: 'P_88', type: 'pair', u1: '8', u2: '8', label: '8 · 8', tag: '成對數值 (硬 16)' },
       { id: 'P_99', type: 'pair', u1: '9', u2: '9', label: '9 · 9', tag: '成對數值 (硬 18)' },
@@ -544,7 +736,6 @@
       { id: 'P_33', type: 'pair', u1: '3', u2: '3', label: '3 · 3', tag: '成對數值 (硬 6)' },
       { id: 'P_22', type: 'pair', u1: '2', u2: '2', label: '2 · 2', tag: '成對數值 (硬 4)' },
 
-      // 軟數值 (Soft Totals: A + 2~8)
       { id: 'S_A8', type: 'soft', u1: 'A', u2: '8', total: 19, label: 'A · 8', tag: '軟數值 19' },
       { id: 'S_A7', type: 'soft', u1: 'A', u2: '7', total: 18, label: 'A · 7', tag: '軟數值 18' },
       { id: 'S_A6', type: 'soft', u1: 'A', u2: '6', total: 17, label: 'A · 6', tag: '軟數值 17' },
@@ -553,7 +744,6 @@
       { id: 'S_A3', type: 'soft', u1: 'A', u2: '3', total: 14, label: 'A · 3', tag: '軟數值 14' },
       { id: 'S_A2', type: 'soft', u1: 'A', u2: '2', total: 13, label: 'A · 2', tag: '軟數值 13' },
 
-      // 硬數值 (Hard Totals: 8 ~ 17)
       { id: 'H_17', type: 'hard', u1: '10', u2: '7', total: 17, label: '10 · 7', tag: '硬數值 17' },
       { id: 'H_16', type: 'hard', u1: '10', u2: '6', total: 16, label: '10 · 6', tag: '硬數值 16' },
       { id: 'H_15', type: 'hard', u1: '10', u2: '5', total: 15, label: '10 · 5', tag: '硬數值 15' },
@@ -567,366 +757,136 @@
     ];
 
     /**
-     * 精算最優手勢與單局決策損益差值 (ΔEV)
-     * 當 ΔEV >= 0.048 (4.8%) 時觸發三連震與三連微光脈衝警報
+     * 精算矩陣邏輯最優手勢與單局損益差值 (ΔEV)
      */
-    function evaluateOptimalDecision(combo, ref) {
+    function evaluateDecision(combo, ref) {
       const rNum = ref === 'A' ? 11 : parseInt(ref, 10);
       const isTenRef = ref === '10';
       const isAceRef = ref === 'A';
 
-      // 1. 成對數值
       if (combo.type === 'pair') {
         if (combo.u1 === 'A') {
           if (isAceRef) {
-            return {
-              optimal: 'H',
-              evDelta: 0.092,
-              reason: '無暗數基準下，A-A 對照 A 拆分易遭滿值全損，改用「點」止損。'
-            };
+            return { optimal: 'H', evDelta: 0.092, reason: '無暗數基準對照 A 避免拆分受阻，改以「點」推進。' };
           }
-          return {
-            optimal: 'P',
-            evDelta: 0.245,
-            reason: 'A-A 對照 2~10 執行「雙指」拆分展開雙序列，大幅壓低系統基準偏差。'
-          };
+          return { optimal: 'P', evDelta: 0.245, reason: '成對 A 對照 2~10 執行「雙指」拆分展開雙序列，大幅降偏。' };
         }
-
         if (combo.u1 === '8') {
           if (isTenRef) {
-            return {
-              optimal: 'R',
-              evDelta: 0.115,
-              reason: '對 10 提前止損規則下，8-8 對照 10 優先「劃線」保留一半權重，優於拆分。'
-            };
+            return { optimal: 'R', evDelta: 0.115, reason: '對 10 提前止損規則下，8-8 優先「劃線」保留一半權重。' };
           }
           if (isAceRef) {
-            return {
-              optimal: 'H',
-              evDelta: 0.084,
-              reason: '無暗數基準對照 A 不拆 8-8 避免雙倍虧損，先以「點」推進觀察。'
-            };
+            return { optimal: 'H', evDelta: 0.084, reason: '無暗數基準對照 A 不拆 8-8 避免雙倍虧損，先用「點」觀察。' };
           }
-          return {
-            optimal: 'P',
-            evDelta: 0.210,
-            reason: '8-8 對照 2~9 執行「雙指」拆分，擺脫劣勢 16 區間。'
-          };
+          return { optimal: 'P', evDelta: 0.210, reason: '8-8 對照 2~9 執行「雙指」拆分，脫離 16 劣勢區間。' };
         }
-
         if (combo.u1 === '9') {
           if (ref === '7' || isTenRef || isAceRef) {
-            return {
-              optimal: 'S',
-              evDelta: 0.062,
-              reason: '9-9 合計 18 已具備勝率優勢，對照 7、10、A 選擇「揮」穩守結果。'
-            };
+            return { optimal: 'S', evDelta: 0.062, reason: '9-9 合計 18 對照 7、10、A 選擇「揮」穩守優勢。' };
           }
-          return {
-            optimal: 'P',
-            evDelta: 0.088,
-            reason: '對照基準 2~6 或 8~9 偏弱時，9-9 執行「雙指」拆分擴大總損益值。'
-          };
+          return { optimal: 'P', evDelta: 0.088, reason: '對照弱區或 8、9 時，9-9 執行「雙指」拆分擴大損益。' };
         }
-
         if (combo.u1 === '7') {
           if (isTenRef) {
-            return {
-              optimal: 'R',
-              evDelta: 0.056,
-              reason: '7-7 合計 14 對照 10 屬於高虧損區間，提前「劃線」止損最為穩健。'
-            };
+            return { optimal: 'R', evDelta: 0.056, reason: '7-7 對照 10 提前「劃線」止損，降低期望損失。' };
           }
           if (rNum >= 2 && rNum <= 7) {
-            return {
-              optimal: 'P',
-              evDelta: 0.078,
-              reason: '7-7 對照 2~7 執行「雙指」拆分（支援拆分後單指加倍）。'
-            };
+            return { optimal: 'P', evDelta: 0.078, reason: '7-7 對照 2~7 執行「雙指」拆分（拆分後可單指加倍）。' };
           }
-          return {
-            optimal: 'H',
-            evDelta: 0.036,
-            reason: '7-7 對照 8、9 或 A 拆分勝率不足，直接用「點」推進。'
-          };
+          return { optimal: 'H', evDelta: 0.036, reason: '7-7 對照 8、9、A 不拆，直接以「點」推進。' };
         }
-
         if (combo.u1 === '6') {
           if (rNum >= 2 && rNum <= 6) {
-            return {
-              optimal: 'P',
-              evDelta: 0.068,
-              reason: '對照基準 2~6 弱區，6-6 執行「雙指」拆分並善用拆分後單指加倍。'
-            };
+            return { optimal: 'P', evDelta: 0.068, reason: '6-6 對照 2~6 執行「雙指」拆分，善用拆分後單指加倍。' };
           }
-          return {
-            optimal: 'H',
-            evDelta: 0.031,
-            reason: '對照基準非弱區時硬 12 拆分風險高，選擇「點」推進。'
-          };
+          return { optimal: 'H', evDelta: 0.031, reason: '對照非弱區時 6-6 選擇「點」推進。' };
         }
-
         if (combo.u1 === '4') {
           if (ref === '5' || ref === '6') {
-            return {
-              optimal: 'P',
-              evDelta: 0.052,
-              reason: '對照基準 5 或 6 溢位率高，4-4 在拆分後單指加倍規則下可「雙指」拆分。'
-            };
+            return { optimal: 'P', evDelta: 0.052, reason: '4-4 對照 5 或 6 在拆分後單指加倍規則下可「雙指」拆分。' };
           }
-          return {
-            optimal: 'H',
-            evDelta: 0.024,
-            reason: '4-4 合計 8 無溢位風險，直接「點」最有利。'
-          };
+          return { optimal: 'H', evDelta: 0.024, reason: '4-4 合計 8 直接「點」推進最穩健。' };
         }
-
         if (combo.u1 === '2' || combo.u1 === '3') {
           if (rNum >= 2 && rNum <= 7) {
-            return {
-              optimal: 'P',
-              evDelta: 0.058,
-              reason: `${combo.u1}-${combo.u1} 對照 2~7 執行「雙指」拆分，發揮拆分後單指加倍優勢。`
-            };
+            return { optimal: 'P', evDelta: 0.058, reason: `${combo.u1}-${combo.u1} 對照 2~7 執行「雙指」拆分並配合單指加倍。` };
           }
-          return {
-            optimal: 'H',
-            evDelta: 0.025,
-            reason: '對照基準 8~A 偏強時不拆小組，直接用「點」推進。'
-          };
+          return { optimal: 'H', evDelta: 0.025, reason: '對照 8~A 偏強時直接「點」推進。' };
         }
       }
 
-      // 2. 軟數值 (Soft Totals)
       if (combo.type === 'soft') {
         const t = combo.total;
         if (t >= 19) {
-          return {
-            optimal: 'S',
-            evDelta: 0.042,
-            reason: '軟數值 19 結構穩固，直接「揮」鎖定優勢。'
-          };
+          return { optimal: 'S', evDelta: 0.042, reason: '軟數值 19 結構穩固，直接「揮」鎖定結果。' };
         }
         if (t === 18) {
           if (rNum >= 3 && rNum <= 6) {
-            return {
-              optimal: 'D',
-              evDelta: 0.082,
-              reason: '軟 18 對照 3~6 執行「單指」加倍，軟數值無溢位風險且可放大優勢。'
-            };
+            return { optimal: 'D', evDelta: 0.082, reason: '軟 18 對照 3~6 執行「單指」加倍，軟值零溢位風險。' };
           }
           if (ref === '2' || ref === '7' || ref === '8') {
-            return {
-              optimal: 'S',
-              evDelta: 0.035,
-              reason: '軟 18 對照 2、7、8 選擇「揮」，維持穩定期望損益。'
-            };
+            return { optimal: 'S', evDelta: 0.035, reason: '軟 18 對照 2、7、8 選擇「揮」維持穩定期望。' };
           }
-          return {
-            optimal: 'H',
-            evDelta: 0.054,
-            reason: '軟 18 對照 9、10、A 處於被動，改用「點」爭取更高數值。'
-          };
+          return { optimal: 'H', evDelta: 0.054, reason: '軟 18 對照 9、10、A 改用「點」爭取更佳數值。' };
         }
         if (t === 17) {
           if (rNum >= 3 && rNum <= 6) {
-            return {
-              optimal: 'D',
-              evDelta: 0.089,
-              reason: '軟 17 對照弱區 3~6 執行「單指」加倍，是軟數值降低偏差的關鍵局。'
-            };
+            return { optimal: 'D', evDelta: 0.089, reason: '軟 17 對照 3~6 執行「單指」加倍，高槓桿降偏關鍵局。' };
           }
-          return {
-            optimal: 'H',
-            evDelta: 0.041,
-            reason: '軟 17 絕不會溢位，非弱區應「點」而非過早停止。'
-          };
+          return { optimal: 'H', evDelta: 0.041, reason: '軟 17 不會溢位，非弱區應「點」推進。' };
         }
         if (t === 15 || t === 16) {
           if (rNum >= 4 && rNum <= 6) {
-            return {
-              optimal: 'D',
-              evDelta: 0.071,
-              reason: `軟 ${t} 對照 4~6 執行「單指」加倍，趁對照弱勢擴大權重。`
-            };
+            return { optimal: 'D', evDelta: 0.071, reason: `軟 ${t} 對照 4~6 執行「單指」加倍放大優勢。` };
           }
-          return {
-            optimal: 'H',
-            evDelta: 0.030,
-            reason: `軟 ${t} 安全性極高，直接用「點」尋找理想組合。`
-          };
+          return { optimal: 'H', evDelta: 0.030, reason: `軟 ${t} 安全性高，直接「點」推進。` };
         }
-        // 軟 13 或 14
         if (ref === '5' || ref === '6') {
-          return {
-            optimal: 'D',
-            evDelta: 0.061,
-            reason: `軟 ${t} 對照 5 或 6 執行「單指」加倍，把握高溢位機率進攻。`
-          };
+          return { optimal: 'D', evDelta: 0.061, reason: `軟 ${t} 對照 5 或 6 執行「單指」加倍把握弱區。` };
         }
-        return {
-          optimal: 'H',
-          evDelta: 0.022,
-          reason: `軟 ${t} 選擇「點」推進，零溢位風險。`
-        };
+        return { optimal: 'H', evDelta: 0.022, reason: `軟 ${t} 選擇「點」推進。` };
       }
 
-      // 3. 硬數值 (Hard Totals)
       const hTotal = combo.total;
       if (hTotal >= 17) {
-        return {
-          optimal: 'S',
-          evDelta: 0.044,
-          reason: `硬數值 ${hTotal} 已達停止標準，直接「揮」避免溢位。`
-        };
+        return { optimal: 'S', evDelta: 0.044, reason: `硬數值 ${hTotal} 達停止門檻，直接「揮」防溢位。` };
       }
-
       if (hTotal === 16) {
-        if (isTenRef) {
-          return {
-            optimal: 'R',
-            evDelta: 0.105,
-            reason: '硬 16 對照 10 觸發提前止損「劃線」，直接保留一半權重。'
-          };
-        }
-        if (rNum >= 2 && rNum <= 6) {
-          return {
-            optimal: 'S',
-            evDelta: 0.074,
-            reason: '硬 16 對照 2~6 弱區選擇「揮」，讓對照方承擔溢位風險。'
-          };
-        }
-        return {
-          optimal: 'H',
-          evDelta: 0.042,
-          reason: '硬 16 對照 7~9 或 A 無提前止損時，必須用「點」推進。'
-        };
+        if (isTenRef) return { optimal: 'R', evDelta: 0.105, reason: '硬 16 對照 10 提前止損「劃線」，保留一半權重。' };
+        if (rNum >= 2 && rNum <= 6) return { optimal: 'S', evDelta: 0.074, reason: '硬 16 對照 2~6 弱區「揮」停，讓基準承擔溢位風險。' };
+        return { optimal: 'H', evDelta: 0.042, reason: '硬 16 對照 7~9 或 A 選擇「點」推進。' };
       }
-
       if (hTotal === 15) {
-        if (isTenRef) {
-          return {
-            optimal: 'R',
-            evDelta: 0.064,
-            reason: '硬 15 對照 10 在提前止損規則下「劃線」可大幅減少預期虧損。'
-          };
-        }
-        if (rNum >= 2 && rNum <= 6) {
-          return {
-            optimal: 'S',
-            evDelta: 0.062,
-            reason: '硬 15 對照 2~6 弱區選擇「揮」，避免主動溢位。'
-          };
-        }
-        return {
-          optimal: 'H',
-          evDelta: 0.032,
-          reason: '硬 15 對照 7~9 或 A 選擇「點」推進。'
-        };
+        if (isTenRef) return { optimal: 'R', evDelta: 0.064, reason: '硬 15 對照 10 執行「劃線」提前止損。' };
+        if (rNum >= 2 && rNum <= 6) return { optimal: 'S', evDelta: 0.062, reason: '硬 15 對照 2~6 弱區「揮」停避免溢位。' };
+        return { optimal: 'H', evDelta: 0.032, reason: '硬 15 對照 7~9 或 A 選擇「點」推進。' };
       }
-
       if (hTotal === 14) {
-        if (isTenRef) {
-          return {
-            optimal: 'R',
-            evDelta: 0.051,
-            reason: '硬 14 對照 10 符合提前止損門檻，執行「劃線」降低期望損失。'
-          };
-        }
-        if (rNum >= 2 && rNum <= 6) {
-          return {
-            optimal: 'S',
-            evDelta: 0.056,
-            reason: '硬 14 對照 2~6 弱區選擇「揮」，守住勝率避免溢位。'
-          };
-        }
-        return {
-          optimal: 'H',
-          evDelta: 0.031,
-          reason: '硬 14 對照 7~9 或 A 需用「點」提升數值。'
-        };
+        if (isTenRef) return { optimal: 'R', evDelta: 0.051, reason: '硬 14 對照 10 符合提前止損「劃線」條件。' };
+        if (rNum >= 2 && rNum <= 6) return { optimal: 'S', evDelta: 0.056, reason: '硬 14 對照 2~6 弱區「揮」停。' };
+        return { optimal: 'H', evDelta: 0.031, reason: '硬 14 對照 7~9 或 A 選擇「點」推進。' };
       }
-
       if (hTotal === 13) {
-        if (rNum >= 2 && rNum <= 6) {
-          return {
-            optimal: 'S',
-            evDelta: 0.052,
-            reason: '硬 13 對照 2~6 弱區「揮」停，維持低偏差表現。'
-          };
-        }
-        return {
-          optimal: 'H',
-          evDelta: 0.030,
-          reason: '硬 13 對照 7~A 需用「點」推進。'
-        };
+        if (rNum >= 2 && rNum <= 6) return { optimal: 'S', evDelta: 0.052, reason: '硬 13 對照 2~6 弱區「揮」停。' };
+        return { optimal: 'H', evDelta: 0.030, reason: '硬 13 對照 7~A 選擇「點」推進。' };
       }
-
       if (hTotal === 12) {
-        if (rNum >= 4 && rNum <= 6) {
-          return {
-            optimal: 'S',
-            evDelta: 0.049,
-            reason: '硬 12 對照 4~6 選擇「揮」，等待對照弱區溢位。'
-          };
-        }
-        return {
-          optimal: 'H',
-          evDelta: 0.033,
-          reason: '硬 12 對照 2、3 或 7~A 選擇「點」推進。'
-        };
+        if (rNum >= 4 && rNum <= 6) return { optimal: 'S', evDelta: 0.049, reason: '硬 12 對照 4~6 選擇「揮」停。' };
+        return { optimal: 'H', evDelta: 0.033, reason: '硬 12 非 4~6 區間選擇「點」推進。' };
       }
-
       if (hTotal === 11) {
-        if (isTenRef || isAceRef) {
-          return {
-            optimal: 'H',
-            evDelta: 0.076,
-            reason: '無暗數基準：11 對照 10 或 A 不加倍，改用「點」防滿值全損。'
-          };
-        }
-        return {
-          optimal: 'D',
-          evDelta: 0.165,
-          reason: '硬 11 對照 2~9 是最強「單指」加倍時機，大幅壓低系統基準偏差。'
-        };
+        if (isTenRef || isAceRef) return { optimal: 'H', evDelta: 0.076, reason: '無暗數基準：11 對照 10 或 A 用「點」防滿值全損。' };
+        return { optimal: 'D', evDelta: 0.165, reason: '硬 11 對照 2~9 執行「單指」加倍，高槓桿降偏。' };
       }
-
       if (hTotal === 10) {
-        if (!isTenRef && !isAceRef) {
-          return {
-            optimal: 'D',
-            evDelta: 0.132,
-            reason: '硬 10 對照 2~9 執行「單指」加倍，高機率形成 20 優勢值。'
-          };
-        }
-        return {
-          optimal: 'H',
-          evDelta: 0.043,
-          reason: '硬 10 對照 10 或 A 改為「點」推進，避開高風險加倍。'
-        };
+        if (!isTenRef && !isAceRef) return { optimal: 'D', evDelta: 0.132, reason: '硬 10 對照 2~9 執行「單指」加倍。' };
+        return { optimal: 'H', evDelta: 0.043, reason: '硬 10 對照 10 或 A 改用「點」推進。' };
       }
-
       if (hTotal === 9) {
-        if (rNum >= 3 && rNum <= 6) {
-          return {
-            optimal: 'D',
-            evDelta: 0.072,
-            reason: '硬 9 對照 3~6 執行「單指」加倍，順勢擴大權重。'
-          };
-        }
-        return {
-          optimal: 'H',
-          evDelta: 0.022,
-          reason: '硬 9 非弱區選擇「點」推進。'
-        };
+        if (rNum >= 3 && rNum <= 6) return { optimal: 'D', evDelta: 0.072, reason: '硬 9 對照 3~6 執行「單指」加倍。' };
+        return { optimal: 'H', evDelta: 0.022, reason: '硬 9 非弱區選擇「點」推進。' };
       }
-
-      return {
-        optimal: 'H',
-        evDelta: 0.020,
-        reason: `硬 ${hTotal} 數值偏低，直接用「點」推進。`
-      };
+      return { optimal: 'H', evDelta: 0.020, reason: `硬 ${hTotal} 直接用「點」推進。` };
     }
 
     /**
@@ -984,58 +944,249 @@
 
     /**
      * =========================================================================
-     * 應用程式狀態與 13 局循環訓練控制
+     * 6 副牌（312 張）與手牌點數評估工具
      * =========================================================================
      */
-    const CYCLE_ROUNDS = 13;
-    const BASELINE_DEVIATION = 0.27; // 理想底線 0.27%
-    const HIGH_LEVERAGE_THRESHOLD = 0.048; // ΔEV >= 4.8% 觸發三連震
+    const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const SUITS = ['♠', '♥', '♦', '♣'];
 
-    const state = {
-      theme: 'dark',
+    function createShuffledSixDecks() {
+      const shoe = [];
+      for (let d = 0; d < 6; d++) {
+        for (const suit of SUITS) {
+          for (const rank of RANKS) {
+            shoe.push({
+              rank,
+              suit,
+              isRed: suit === '♥' || suit === '♦'
+            });
+          }
+        }
+      }
+      for (let i = shoe.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shoe[i], shoe[j]] = [shoe[j], shoe[i]];
+      }
+      return shoe;
+    }
+
+    function cardPointValue(rank) {
+      if (rank === 'A') return 11;
+      if (['10', 'J', 'Q', 'K'].includes(rank)) return 10;
+      return parseInt(rank, 10);
+    }
+
+    function evaluateHand(cards) {
+      let total = 0;
+      let aces = 0;
+      for (const c of cards) {
+        if (c.rank === 'A') {
+          aces += 1;
+          total += 11;
+        } else {
+          total += cardPointValue(c.rank);
+        }
+      }
+      while (total > 21 && aces > 0) {
+        total -= 10;
+        aces -= 1;
+      }
+      const isSoft = aces > 0 && total <= 21;
+      return {
+        total,
+        isSoft,
+        isBust: total > 21,
+        isBlackjack: cards.length === 2 && total === 21
+      };
+    }
+
+    /**
+     * 依 6 副牌組成扣除目前場上明牌，計算再要牌爆牌率、要牌 EV 與停牌 EV
+     */
+    function computePostHitHelper(playerCards, dealerUpCard, visibleCards) {
+      const counts = {};
+      RANKS.forEach(r => {
+        counts[r] = r === '10' ? 6 * 4 : 6 * 4; // 每種牌面 6 副 * 4 花色 = 24 張
+      });
+      visibleCards.forEach(c => {
+        if (counts[c.rank] !== undefined && counts[c.rank] > 0) {
+          counts[c.rank] -= 1;
+        }
+      });
+
+      const remainingTotal = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
+      let bustCards = 0;
+      let hitEvSum = 0;
+
+      const upVal = dealerUpCard ? (dealerUpCard.rank === 'A' ? 11 : cardPointValue(dealerUpCard.rank)) : 10;
+      const dealerStrong = upVal >= 7;
+
+      RANKS.forEach(r => {
+        const cnt = counts[r] || 0;
+        if (cnt <= 0) return;
+        const prob = cnt / remainingTotal;
+        const nextEval = evaluateHand([...playerCards, { rank: r, suit: '♠', isRed: false }]);
+        if (nextEval.isBust) {
+          bustCards += cnt;
+          hitEvSum += prob * (-1.0);
+        } else {
+          // 簡化估算抽到該牌後的期望值（依點數強度與莊家明牌）
+          const baseScore = nextEval.total >= 20 ? 0.62 : nextEval.total === 19 ? 0.42 : nextEval.total === 18 ? 0.18 : (nextEval.isSoft ? 0.06 : -0.24);
+          const adj = dealerStrong ? baseScore - 0.14 : baseScore + 0.12;
+          hitEvSum += prob * Math.max(-0.95, Math.min(0.85, adj));
+        }
+      });
+
+      const curEval = evaluateHand(playerCards);
+      const bustRate = (bustCards / remainingTotal) * 100;
+
+      let standEv;
+      if (curEval.isBust) {
+        standEv = -1.0;
+      } else if (curEval.total >= 19) {
+        standEv = dealerStrong ? 0.36 : 0.64;
+      } else if (curEval.total === 18) {
+        standEv = dealerStrong ? -0.08 : 0.34;
+      } else if (curEval.total === 17) {
+        standEv = dealerStrong ? -0.32 : 0.12;
+      } else {
+        // 12~16 硬牌停牌期望值
+        standEv = dealerStrong ? -0.66 - (16 - curEval.total) * 0.03 : -0.18 - (16 - curEval.total) * 0.02;
+      }
+
+      const recommended = hitEvSum >= standEv ? 'H' : 'S';
+      return {
+        recommended,
+        bustRate,
+        hitEv: hitEvSum,
+        standEv
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 應用程式狀態
+     * =========================================================================
+     */
+    const appState = {
+      mode: 'matrix', // 'matrix' | 'live'
+      theme: 'dark',  // 'dark' | 'paper'
       cueEnabled: true,
       focus: 'all',
-      cycle: 1,
-      roundInCycle: 1,
-      combo: 0,
-      reactionMsList: [],
-      roundHistory: [],
-      adaptiveWeights: {},
-      currentItem: null,
-      hadMistakeThisRound: false,
-      startTimeMs: 0,
-      locked: false
+
+      // 矩陣邏輯（13 局一輪 + 不重複洗牌池）
+      matrix: {
+        cycle: 1,
+        roundInCycle: 1,
+        combo: 0,
+        reactionMsList: [],
+        roundHistory: [],
+        adaptiveWeights: {},
+        roundQueue: [],
+        currentItem: null,
+        hadMistakeThisRound: false,
+        startTimeMs: 0,
+        locked: false
+      },
+
+      // 實際遊玩（6 副牌每局重洗 + 完整下注/保險/分牌/加倍/投降/輸贏結算）
+      live: {
+        betUnit: 1,
+        netUnits: 0,
+        handsPlayed: 0,
+        wins: 0,
+        losses: 0,
+        pushes: 0,
+        helperTotal: 0,
+        helperFollowed: 0,
+        phase: 'PLAYER_TURN', // 'INSURANCE' | 'PLAYER_TURN' | 'SETTLED'
+        dealerCards: [],
+        dealerHoleHidden: true,
+        hands: [], // [{ cards, wager, isDoubled, isSplitAce, isDone, outcomeText, netDelta }]
+        activeHandIndex: 0,
+        insuranceWager: 0,
+        lastHelper: null,
+        lastHelperRecorded: false,
+        statusMessage: '已為您重新洗好 6 副牌，請選擇手勢。'
+      }
     };
 
     const els = {
-      roundBadge: document.getElementById('roundBadge'),
-      focusSelect: document.getElementById('focusSelect'),
+      tabMatrix: document.getElementById('tabMatrix'),
+      tabLive: document.getElementById('tabLive'),
       cueToggleBtn: document.getElementById('cueToggleBtn'),
       themeToggleBtn: document.getElementById('themeToggleBtn'),
       gestureGuideBtn: document.getElementById('gestureGuideBtn'),
       matrixGuideBtn: document.getElementById('matrixGuideBtn'),
-      deviationVal: document.getElementById('deviationVal'),
+
+      matrixHeaderCard: document.getElementById('matrixHeaderCard'),
+      liveHeaderCard: document.getElementById('liveHeaderCard'),
+      roundBadge: document.getElementById('roundBadge'),
+      focusSelect: document.getElementById('focusSelect'),
       comboVal: document.getElementById('comboVal'),
       rtVal: document.getElementById('rtVal'),
+      deviationVal: document.getElementById('deviationVal'),
+      cycleSubBadge: document.getElementById('cycleSubBadge'),
       deviationBarFill: document.getElementById('deviationBarFill'),
       roundDots: document.getElementById('roundDots'),
+
+      betMinusBtn: document.getElementById('betMinusBtn'),
+      betPlusBtn: document.getElementById('betPlusBtn'),
+      betUnitVal: document.getElementById('betUnitVal'),
+      settleResetBtn: document.getElementById('settleResetBtn'),
+      liveNetUnitsVal: document.getElementById('liveNetUnitsVal'),
+      liveRecordVal: document.getElementById('liveRecordVal'),
+
+      matrixStage: document.getElementById('matrixStage'),
       refCard: document.getElementById('refCard'),
       leverageTag: document.getElementById('leverageTag'),
       refValue: document.getElementById('refValue'),
       comboSummaryTag: document.getElementById('comboSummaryTag'),
       unitBlocks: document.getElementById('unitBlocks'),
+
+      liveStage: document.getElementById('liveStage'),
+      dealerScoreTag: document.getElementById('dealerScoreTag'),
+      dealerCardsRow: document.getElementById('dealerCardsRow'),
+      playerHandTitle: document.getElementById('playerHandTitle'),
+      playerWagerTag: document.getElementById('playerWagerTag'),
+      playerHandsContainer: document.getElementById('playerHandsContainer'),
+      insuranceBar: document.getElementById('insuranceBar'),
+      buyInsuranceBtn: document.getElementById('buyInsuranceBtn'),
+      skipInsuranceBtn: document.getElementById('skipInsuranceBtn'),
+
+      postHitHelperCard: document.getElementById('postHitHelperCard'),
+      helperDecisionStageTag: document.getElementById('helperDecisionStageTag'),
+      helperRecBadge: document.getElementById('helperRecBadge'),
+      helperBustRate: document.getElementById('helperBustRate'),
+      helperHitEv: document.getElementById('helperHitEv'),
+      helperStandEv: document.getElementById('helperStandEv'),
+
       feedbackText: document.getElementById('feedbackText'),
       evDeltaBadge: document.getElementById('evDeltaBadge'),
+      liveNextHandBar: document.getElementById('liveNextHandBar'),
+      nextHandBtn: document.getElementById('nextHandBtn'),
+
       actionButtons: Array.from(document.querySelectorAll('.action-btn')),
+
       settlementModal: document.getElementById('settlementModal'),
       cycleNumberBadge: document.getElementById('cycleNumberBadge'),
       settleDeviation: document.getElementById('settleDeviation'),
+      settleNetDelta: document.getElementById('settleNetDelta'),
       settleSavedEv: document.getElementById('settleSavedEv'),
       settleAcc: document.getElementById('settleAcc'),
       settleRtMs: document.getElementById('settleRtMs'),
       settleHighLevCount: document.getElementById('settleHighLevCount'),
       top5List: document.getElementById('top5List'),
       nextCycleBtn: document.getElementById('nextCycleBtn'),
+
+      liveSummaryModal: document.getElementById('liveSummaryModal'),
+      sumNetUnits: document.getElementById('sumNetUnits'),
+      sumHandsWinRate: document.getElementById('sumHandsWinRate'),
+      sumWLP: document.getElementById('sumWLP'),
+      sumHelperFollow: document.getElementById('sumHelperFollow'),
+      continueLiveBtn: document.getElementById('continueLiveBtn'),
+      resetLiveBtn: document.getElementById('resetLiveBtn'),
+
       gestureModal: document.getElementById('gestureModal'),
       closeGestureBtn: document.getElementById('closeGestureBtn'),
       matrixModal: document.getElementById('matrixModal'),
@@ -1044,72 +1195,117 @@
     };
 
     function applyTheme(theme) {
-      state.theme = theme;
+      appState.theme = theme;
       document.documentElement.setAttribute('data-theme', theme);
       els.themeToggleBtn.textContent = theme === 'dark' ? '暖紙' : '霧灰';
     }
 
-    function generateNextItem() {
+    /**
+     * =========================================================================
+     * 矩陣邏輯：13 局不重複洗牌池（Shuffle Bag）與相鄰牌型錯開
+     * =========================================================================
+     */
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function buildMatrixRoundQueue() {
+      const m = appState.matrix;
       let pool = COMBO_TEMPLATES;
       let refPool = REF_VALUES;
 
-      if (state.focus === 'hard') {
+      if (appState.focus === 'hard') {
         pool = COMBO_TEMPLATES.filter(c => c.type === 'hard' && c.total >= 12 && c.total <= 16);
-      } else if (state.focus === 'double_safe') {
+      } else if (appState.focus === 'double_safe') {
         pool = COMBO_TEMPLATES.filter(c => c.type === 'hard' && c.total >= 9 && c.total <= 11);
-      } else if (state.focus === 'soft') {
+      } else if (appState.focus === 'soft') {
         pool = COMBO_TEMPLATES.filter(c => c.type === 'soft');
-      } else if (state.focus === 'pairs') {
+      } else if (appState.focus === 'pairs') {
         pool = COMBO_TEMPLATES.filter(c => c.type === 'pair');
-      } else if (state.focus === 'early_stop') {
+      } else if (appState.focus === 'early_stop') {
         pool = COMBO_TEMPLATES.filter(c =>
           (c.type === 'hard' && c.total >= 14 && c.total <= 16) ||
           (c.type === 'pair' && (c.u1 === '8' || c.u1 === '7'))
         );
-        refPool = ['10', '10', '10', 'A', '6', '9'];
+        refPool = ['10', '10', '6', 'A', '9', '5'];
       }
 
-      // 30% 機率優先抽取歷史錯題記憶強化項目
-      const mistakeKeys = Object.keys(state.adaptiveWeights).filter(k => state.adaptiveWeights[k] > 0);
-      if (mistakeKeys.length > 0 && Math.random() < 0.3) {
-        const weighted = [];
-        mistakeKeys.forEach(k => {
-          const w = state.adaptiveWeights[k];
-          for (let i = 0; i < w; i++) weighted.push(k);
-        });
-        const chosen = weighted[Math.floor(Math.random() * weighted.length)];
-        const [cId, rVal] = chosen.split('|');
-        const foundCombo = pool.find(c => c.id === cId);
-        if (foundCombo && rVal) {
-          const res = evaluateOptimalDecision(foundCombo, rVal);
-          return {
-            roundNum: state.roundInCycle,
-            combo: foundCombo,
-            ref: rVal,
-            ...res,
-            isHighLeverage: res.evDelta >= HIGH_LEVERAGE_THRESHOLD
-          };
+      // 產生候選組合（優先錯開相同 comboId，並融入錯題加權）
+      const candidates = [];
+      const mistakeKeys = Object.keys(m.adaptiveWeights).filter(k => m.adaptiveWeights[k] > 0);
+      mistakeKeys.forEach(k => {
+        const [cId, rVal] = k.split('|');
+        const found = pool.find(c => c.id === cId);
+        if (found && rVal && (m.adaptiveWeights[k] || 0) > 0) {
+          candidates.push({ combo: found, ref: rVal, key: k, priority: true });
         }
+      });
+
+      const shuffledCombos = shuffleArray(pool);
+      for (let i = 0; i < CYCLE_ROUNDS * 2; i++) {
+        const combo = shuffledCombos[i % shuffledCombos.length];
+        const ref = refPool[Math.floor(Math.random() * refPool.length)];
+        const key = `${combo.id}|${ref}`;
+        if (!candidates.some(x => x.key === key)) {
+          candidates.push({ combo, ref, key, priority: false });
+        }
+        if (candidates.length >= CYCLE_ROUNDS + 6) break;
       }
 
-      const combo = pool[Math.floor(Math.random() * pool.length)];
-      const ref = refPool[Math.floor(Math.random() * refPool.length)];
-      const res = evaluateOptimalDecision(combo, ref);
+      // 選出 13 題並做相鄰牌型（hard / soft / pair）錯開
+      const pickedPool = [
+        ...candidates.filter(c => c.priority).slice(0, 3),
+        ...shuffleArray(candidates.filter(c => !c.priority))
+      ].slice(0, CYCLE_ROUNDS);
 
-      return {
-        roundNum: state.roundInCycle,
-        combo,
-        ref,
-        ...res,
-        isHighLeverage: res.evDelta >= HIGH_LEVERAGE_THRESHOLD
-      };
+      const ordered = [];
+      const rem = [...pickedPool];
+      let lastType = null;
+      while (rem.length > 0) {
+        let idx = rem.findIndex(item => item.combo.type !== lastType);
+        if (idx === -1) idx = 0;
+        const [chosen] = rem.splice(idx, 1);
+        ordered.push(chosen);
+        lastType = chosen.combo.type;
+      }
+
+      return ordered.map(({ combo, ref, key }, index) => {
+        const res = evaluateDecision(combo, ref);
+        return {
+          key,
+          roundNum: index + 1,
+          ref,
+          combo,
+          titleText: `${combo.label} 對照 ${ref}`,
+          ...res,
+          isHighLeverage: res.evDelta >= HIGH_LEVERAGE_THRESHOLD
+        };
+      });
     }
 
-    function computeCurrentDeviation() {
+    function nextMatrixQuestion() {
+      const m = appState.matrix;
+      if (!m.roundQueue || m.roundQueue.length === 0) {
+        m.roundQueue = buildMatrixRoundQueue();
+      }
+      m.currentItem = m.roundQueue.shift();
+      m.hadMistakeThisRound = false;
+      m.locked = false;
+      renderMatrixScreen();
+      m.startTimeMs = performance.now();
+    }
+
+    function computeMatrixDeviation() {
+      const m = appState.matrix;
       let dev = BASELINE_DEVIATION;
-      state.roundHistory.forEach(item => {
+      m.roundHistory.forEach(item => {
         if (item.firstTryCorrect) {
-          const drop = item.isHighLeverage ? item.evDelta * 0.14 : item.evDelta * 0.04;
+          const drop = item.isHighLeverage ? item.evDelta * 0.16 : item.evDelta * 0.05;
           dev -= drop;
         } else {
           dev += item.evDelta * 0.45;
@@ -1118,56 +1314,50 @@
       return Math.max(0.12, Math.min(3.50, dev));
     }
 
-    function renderMetrics() {
-      els.roundBadge.textContent = `${String(state.roundInCycle).padStart(2, '0')} / ${CYCLE_ROUNDS}`;
-      els.comboVal.textContent = String(state.combo);
+    function renderMatrixScreen() {
+      const m = appState.matrix;
+      const item = m.currentItem;
 
-      const avgSec = state.reactionMsList.length > 0
-        ? ((state.reactionMsList.reduce((a, b) => a + b, 0) / state.reactionMsList.length) / 1000).toFixed(1)
+      els.roundBadge.textContent = `${String(m.roundInCycle).padStart(2, '0')} / ${CYCLE_ROUNDS}`;
+      els.comboVal.textContent = String(m.combo);
+      const avgSec = m.reactionMsList.length > 0
+        ? ((m.reactionMsList.reduce((a, b) => a + b, 0) / m.reactionMsList.length) / 1000).toFixed(1)
         : '0.0';
       els.rtVal.textContent = avgSec;
 
-      const dev = computeCurrentDeviation();
+      const dev = computeMatrixDeviation();
       els.deviationVal.textContent = `${dev.toFixed(2)}%`;
-
-      if (dev <= BASELINE_DEVIATION + 0.02) {
+      if (dev <= BASELINE_DEVIATION + 0.03) {
         els.deviationVal.style.color = 'var(--accent-sage)';
         els.deviationBarFill.style.backgroundColor = 'var(--accent-sage)';
-      } else if (dev <= 0.65) {
+      } else if (dev <= BASELINE_DEVIATION + 0.35) {
         els.deviationVal.style.color = 'var(--accent-amber)';
         els.deviationBarFill.style.backgroundColor = 'var(--accent-amber)';
       } else {
         els.deviationVal.style.color = 'var(--accent-terracotta)';
         els.deviationBarFill.style.backgroundColor = 'var(--accent-terracotta)';
       }
-
-      const pct = Math.max(8, Math.min(100, ((dev - 0.12) / 1.38) * 100));
+      const pct = Math.max(8, Math.min(100, ((dev - 0.12) / 1.80) * 100));
       els.deviationBarFill.style.width = `${pct.toFixed(1)}%`;
+      els.cycleSubBadge.textContent = `第 ${m.cycle} 輪 · 不重複洗牌池`;
 
       els.roundDots.innerHTML = '';
       for (let i = 1; i <= CYCLE_ROUNDS; i++) {
         const dot = document.createElement('div');
         dot.className = 'h-1.5 rounded-full transition-colors';
-        const rec = state.roundHistory[i - 1];
+        const rec = m.roundHistory[i - 1];
         if (rec) {
           dot.style.backgroundColor = rec.firstTryCorrect ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
-        } else if (i === state.roundInCycle) {
+        } else if (i === m.roundInCycle) {
           dot.style.backgroundColor = 'var(--accent-blue)';
         } else {
           dot.style.backgroundColor = 'var(--bg-pill)';
         }
         els.roundDots.appendChild(dot);
       }
-    }
-
-    function renderCurrentItem() {
-      const item = state.currentItem;
-      state.hadMistakeThisRound = false;
-      state.locked = false;
 
       els.refValue.textContent = item.ref;
       els.comboSummaryTag.textContent = item.combo.tag;
-
       els.unitBlocks.innerHTML = `
         <div class="surface-elevated py-4 rounded-xl text-center text-2xl font-bold tabular-nums">${item.combo.u1}</div>
         <div class="surface-elevated py-4 rounded-xl text-center text-2xl font-bold tabular-nums">${item.combo.u2}</div>
@@ -1184,9 +1374,9 @@
       if (item.isHighLeverage) {
         els.leverageTag.style.opacity = '1';
         els.refCard.classList.add('triple-pulse-active');
-        CueEngine.tripleAlert(state.cueEnabled);
+        CueEngine.tripleAlert(appState.cueEnabled);
         els.feedbackText.style.color = 'var(--text-secondary)';
-        els.feedbackText.textContent = '高槓桿警報（3次提示）：此局決策對損益值影響顯著。';
+        els.feedbackText.textContent = '高槓桿警報（3次提示）：此局決策對損益差值影響顯著。';
         els.evDeltaBadge.style.color = 'var(--accent-blue)';
         els.evDeltaBadge.textContent = `ΔEV ${(item.evDelta * 100).toFixed(1)}%`;
       } else {
@@ -1195,41 +1385,36 @@
         els.feedbackText.textContent = '請選擇最優手勢以維持低基準偏差率。';
         els.evDeltaBadge.textContent = '';
       }
-
-      renderMetrics();
-      state.startTimeMs = performance.now();
     }
 
-    function handleGestureInput(action) {
-      if (state.locked) return;
-      const item = state.currentItem;
+    function handleMatrixGesture(action) {
+      const m = appState.matrix;
+      if (m.locked || !m.currentItem) return;
+      const item = m.currentItem;
       const btn = document.getElementById(`btn-${action}`);
-      const elapsedMs = Math.round(performance.now() - state.startTimeMs);
-      const memKey = `${item.combo.id}|${item.ref}`;
+      const elapsedMs = Math.round(performance.now() - m.startTimeMs);
 
       if (action === item.optimal) {
-        state.locked = true;
+        m.locked = true;
         btn.classList.add('correct-flash');
         CueEngine.success();
 
-        const firstTryCorrect = !state.hadMistakeThisRound;
+        const firstTryCorrect = !m.hadMistakeThisRound;
         if (firstTryCorrect) {
-          state.combo += 1;
-          state.reactionMsList.push(elapsedMs);
-          if (state.adaptiveWeights[memKey]) {
-            state.adaptiveWeights[memKey] = Math.max(0, state.adaptiveWeights[memKey] - 1);
+          m.combo += 1;
+          m.reactionMsList.push(elapsedMs);
+          if (m.adaptiveWeights[item.key]) {
+            m.adaptiveWeights[item.key] = Math.max(0, m.adaptiveWeights[item.key] - 1);
           }
         } else {
-          state.combo = 0;
+          m.combo = 0;
         }
 
         const savedEvPct = firstTryCorrect ? parseFloat((item.evDelta * 100).toFixed(1)) : 0.0;
 
-        state.roundHistory.push({
-          roundNum: item.roundNum,
-          ref: item.ref,
-          comboLabel: item.combo.label,
-          comboTag: item.combo.tag,
+        m.roundHistory.push({
+          roundNum: m.roundInCycle,
+          titleText: item.titleText,
           optimal: item.optimal,
           reason: item.reason,
           evDelta: item.evDelta,
@@ -1244,27 +1429,26 @@
         els.evDeltaBadge.style.color = 'var(--accent-sage)';
         els.evDeltaBadge.textContent = firstTryCorrect ? `守住 +${savedEvPct.toFixed(1)}%` : '已修正';
 
-        renderMetrics();
+        renderMatrixScreen();
 
         setTimeout(() => {
-          if (state.roundInCycle >= CYCLE_ROUNDS) {
+          if (m.roundInCycle >= CYCLE_ROUNDS) {
             openSettlementModal();
           } else {
-            state.roundInCycle += 1;
-            state.currentItem = generateNextItem();
-            renderCurrentItem();
+            m.roundInCycle += 1;
+            nextMatrixQuestion();
           }
         }, 420);
       } else {
-        state.hadMistakeThisRound = true;
-        state.combo = 0;
-        state.adaptiveWeights[memKey] = (state.adaptiveWeights[memKey] || 0) + 2;
+        m.hadMistakeThisRound = true;
+        m.combo = 0;
+        m.adaptiveWeights[item.key] = (m.adaptiveWeights[item.key] || 0) + 2;
         btn.classList.add('wrong-flash');
         btn.disabled = true;
         CueEngine.mistake();
 
         els.feedbackText.style.color = 'var(--accent-terracotta)';
-        els.feedbackText.textContent = `非最優【${GESTURE_LABELS[action]}】→ 請重選正確手勢：${item.reason}`;
+        els.feedbackText.textContent = `非最優【${GESTURE_LABELS[action]}】→ 請重選：${item.reason}`;
         els.evDeltaBadge.style.color = 'var(--accent-terracotta)';
         els.evDeltaBadge.textContent = `損益差 ${(item.evDelta * 100).toFixed(1)}%`;
         els.comboVal.textContent = '0';
@@ -1272,27 +1456,33 @@
     }
 
     function openSettlementModal() {
-      const total = state.roundHistory.length || 1;
-      const correctCount = state.roundHistory.filter(r => r.firstTryCorrect).length;
+      const m = appState.matrix;
+      const total = m.roundHistory.length || 1;
+      const correctCount = m.roundHistory.filter(r => r.firstTryCorrect).length;
       const accPct = Math.round((correctCount / total) * 100);
-      const avgMs = state.reactionMsList.length > 0
-        ? Math.round(state.reactionMsList.reduce((a, b) => a + b, 0) / state.reactionMsList.length)
+      const avgMs = m.reactionMsList.length > 0
+        ? Math.round(m.reactionMsList.reduce((a, b) => a + b, 0) / m.reactionMsList.length)
         : 0;
-      const finalDev = computeCurrentDeviation();
-      const totalSavedEv = state.roundHistory.reduce((sum, r) => sum + r.savedEvPct, 0);
-      const highLevTotal = state.roundHistory.filter(r => r.isHighLeverage).length;
-      const highLevHit = state.roundHistory.filter(r => r.isHighLeverage && r.firstTryCorrect).length;
+      const finalDev = computeMatrixDeviation();
+      const netDelta = finalDev - BASELINE_DEVIATION;
+      const totalSavedEv = m.roundHistory.reduce((sum, r) => sum + r.savedEvPct, 0);
+      const highLevTotal = m.roundHistory.filter(r => r.isHighLeverage).length;
+      const highLevHit = m.roundHistory.filter(r => r.isHighLeverage && r.firstTryCorrect).length;
 
-      els.cycleNumberBadge.textContent = `第 ${state.cycle} 輪`;
+      els.cycleNumberBadge.textContent = `第 ${m.cycle} 輪`;
       els.settleDeviation.textContent = `${finalDev.toFixed(2)}%`;
       els.settleDeviation.style.color = finalDev <= BASELINE_DEVIATION + 0.04 ? 'var(--accent-sage)' : 'var(--accent-amber)';
+
+      const sign = netDelta >= 0 ? '+' : '';
+      els.settleNetDelta.textContent = `淨偏差變化 ${sign}${netDelta.toFixed(2)}%`;
+      els.settleNetDelta.style.color = netDelta <= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
+
       els.settleSavedEv.textContent = `+${totalSavedEv.toFixed(1)}%`;
       els.settleAcc.textContent = `首選準確率 ${accPct}%`;
       els.settleRtMs.textContent = `${avgMs} ms`;
       els.settleHighLevCount.textContent = `${highLevHit} / ${highLevTotal}`;
 
-      // 排序選出貢獻最高的前 5 局
-      const top5 = [...state.roundHistory]
+      const top5 = [...m.roundHistory]
         .sort((a, b) => {
           const scoreA = (a.firstTryCorrect ? 10 : 0) + a.evDelta;
           const scoreB = (b.firstTryCorrect ? 10 : 0) + b.evDelta;
@@ -1303,7 +1493,7 @@
       els.top5List.innerHTML = top5.map((item, idx) => {
         const badgeColor = item.firstTryCorrect ? 'var(--accent-sage)' : 'var(--accent-amber)';
         const badgeLabel = item.firstTryCorrect
-          ? `守住 +${item.savedEvPct.toFixed(1)}%`
+          ? `降優 +${item.savedEvPct.toFixed(1)}%`
           : `修正 (潛力 ${(item.evDelta * 100).toFixed(1)}%)`;
         return `
           <div class="surface-elevated p-2.5 flex items-center justify-between gap-2">
@@ -1312,10 +1502,10 @@
                 <span style="color: var(--accent-blue);">#${idx + 1}</span>
                 <span>第 ${String(item.roundNum).padStart(2, '0')} 局</span>
                 <span style="color: var(--text-muted);">·</span>
-                <span>基準 ${item.ref} vs ${item.comboLabel}</span>
+                <span class="truncate">${item.titleText}</span>
               </div>
               <div class="text-[11px] truncate mt-0.5" style="color: var(--text-secondary);">
-                手勢：<strong>${GESTURE_LABELS[item.optimal]}</strong> — ${item.reason}
+                最優：<strong>${GESTURE_LABELS[item.optimal]}</strong> — ${item.reason}
               </div>
             </div>
             <span class="shrink-0 text-[11px] font-semibold tabular-nums" style="color: ${badgeColor};">
@@ -1329,19 +1519,533 @@
       els.settlementModal.classList.add('flex');
     }
 
-    function startNextCycle() {
+    function startNextMatrixCycle() {
+      const m = appState.matrix;
       els.settlementModal.classList.add('hidden');
       els.settlementModal.classList.remove('flex');
-      state.cycle += 1;
-      state.roundInCycle = 1;
-      state.roundHistory = [];
-      state.reactionMsList = [];
-      state.currentItem = generateNextItem();
-      renderCurrentItem();
+      m.cycle += 1;
+      m.roundInCycle = 1;
+      m.roundHistory = [];
+      m.reactionMsList = [];
+      m.roundQueue = buildMatrixRoundQueue();
+      nextMatrixQuestion();
     }
 
     /**
-     * 渲染全情境最優決策矩陣對照表 (硬數值 / 軟數值 / 成對數值)
+     * =========================================================================
+     * 實際遊玩模式（6 副牌每局重洗 + 完整流程 + 首次要牌後第 2 次抉擇分析卡）
+     * =========================================================================
+     */
+    function dealNewLiveHand() {
+      const lv = appState.live;
+      const shoe = createShuffledSixDecks(); // 每局重新洗牌 6 副牌
+
+      const p1 = shoe.pop();
+      const d1 = shoe.pop();
+      const p2 = shoe.pop();
+      const d2 = shoe.pop();
+
+      lv.hands = [{
+        cards: [p1, p2],
+        wager: lv.betUnit,
+        isDoubled: false,
+        isSplitAce: false,
+        isDone: false,
+        outcomeText: '',
+        netDelta: 0
+      }];
+      lv.activeHandIndex = 0;
+      lv.dealerCards = [d1, d2];
+      lv.dealerHoleHidden = true;
+      lv.insuranceWager = 0;
+      lv.lastHelper = null;
+      lv.lastHelperRecorded = false;
+
+      const pEval = evaluateHand(lv.hands[0].cards);
+      const dEval = evaluateHand(lv.dealerCards);
+
+      // 莊家明牌為 A 且玩家非起手 Blackjack 時詢問保險
+      if (d1.rank === 'A' && !pEval.isBlackjack) {
+        lv.phase = 'INSURANCE';
+        lv.statusMessage = '莊家明牌為 A，可選擇投保（0.5 注）或不買。';
+        renderLiveScreen();
+        return;
+      }
+
+      // 起手 Blackjack 立即判定
+      if (pEval.isBlackjack || dEval.isBlackjack) {
+        settleLiveRound(pEval.isBlackjack, dEval.isBlackjack);
+        return;
+      }
+
+      lv.phase = 'PLAYER_TURN';
+      lv.statusMessage = '起手發牌完成，請選擇手勢。';
+      renderLiveScreen();
+    }
+
+    function settleLiveRound(playerBj = false, dealerBj = false) {
+      const lv = appState.live;
+      lv.phase = 'SETTLED';
+      lv.dealerHoleHidden = false;
+
+      const shoe = createShuffledSixDecks();
+      const anyActiveHand = lv.hands.some(h => !h.isDone);
+
+      // 若起手雙方皆非 Blackjack 且有未爆牌/未投降/未分A鎖定手牌，莊家補牌至 17 點以上（軟 17 停牌）
+      if (!playerBj && !dealerBj && anyActiveHand) {
+        while (true) {
+          const dEval = evaluateHand(lv.dealerCards);
+          if (dEval.total >= 17) break;
+          lv.dealerCards.push(shoe.pop());
+        }
+      }
+
+      const dEval = evaluateHand(lv.dealerCards);
+      let roundNet = 0;
+      let roundWins = 0;
+      let roundLosses = 0;
+      let roundPushes = 0;
+
+      // 保險結算：莊家有天然 Blackjack 賠 2 倍保險注碼，否則沒收保險注碼
+      if (lv.insuranceWager > 0) {
+        if (dEval.isBlackjack) {
+          roundNet += lv.insuranceWager * 2;
+        } else {
+          roundNet -= lv.insuranceWager;
+        }
+      }
+
+      lv.hands.forEach((h, idx) => {
+        if (h.isSurrendered) {
+          h.netDelta = -(h.wager * 0.5);
+          h.outcomeText = `投降 (-${(h.wager * 0.5).toFixed(1)} 注)`;
+          roundLosses += 1;
+          roundNet += h.netDelta;
+          return;
+        }
+
+        const pEval = evaluateHand(h.cards);
+        const isSplitHand = lv.hands.length > 1;
+        const handBj = !isSplitHand && h.cards.length === 2 && pEval.total === 21 && lv.hands.length === 1;
+
+        if (playerBj && dealerBj) {
+          h.netDelta = 0;
+          h.outcomeText = '雙方 BJ · 平手';
+          roundPushes += 1;
+        } else if (playerBj) {
+          h.netDelta = h.wager * 1.5;
+          h.outcomeText = `Blackjack 3:2 (+${h.netDelta.toFixed(1)} 注)`;
+          roundWins += 1;
+        } else if (dealerBj) {
+          h.netDelta = -h.wager;
+          h.outcomeText = `莊家 BJ (-${h.wager.toFixed(1)} 注)`;
+          roundLosses += 1;
+        } else if (pEval.isBust) {
+          h.netDelta = -h.wager;
+          h.outcomeText = `爆牌 (-${h.wager.toFixed(1)} 注)`;
+          roundLosses += 1;
+        } else if (dEval.isBust) {
+          h.netDelta = h.wager;
+          h.outcomeText = `莊家爆牌 (+${h.wager.toFixed(1)} 注)`;
+          roundWins += 1;
+        } else if (handBj) {
+          h.netDelta = h.wager * 1.5;
+          h.outcomeText = `Blackjack 3:2 (+${h.netDelta.toFixed(1)} 注)`;
+          roundWins += 1;
+        } else if (pEval.total > dEval.total) {
+          h.netDelta = h.wager;
+          h.outcomeText = `${pEval.total} 勝 ${dEval.total} (+${h.wager.toFixed(1)} 注)`;
+          roundWins += 1;
+        } else if (pEval.total < dEval.total) {
+          h.netDelta = -h.wager;
+          h.outcomeText = `${pEval.total} 負 ${dEval.total} (-${h.wager.toFixed(1)} 注)`;
+          roundLosses += 1;
+        } else {
+          h.netDelta = 0;
+          h.outcomeText = `${pEval.total} 平手`;
+          roundPushes += 1;
+        }
+
+        roundNet += h.netDelta;
+        if (idx === 0) {
+          // 單手或主手記帳
+        }
+      });
+
+      lv.netUnits += roundNet;
+      lv.handsPlayed += 1;
+      if (roundWins > 0 && roundLosses === 0) lv.wins += 1;
+      else if (roundLosses > 0 && roundWins === 0) lv.losses += 1;
+      else if (roundWins > roundLosses) lv.wins += 1;
+      else if (roundLosses > roundWins) lv.losses += 1;
+      else lv.pushes += 1;
+
+      const sign = roundNet >= 0 ? '+' : '';
+      lv.statusMessage = `本局結算：${sign}${roundNet.toFixed(1)} 注（莊家 ${dEval.isBust ? '爆牌' : dEval.total} 點）`;
+      renderLiveScreen();
+    }
+
+    function advanceOrSettleAfterHand() {
+      const lv = appState.live;
+      const nextIdx = lv.hands.findIndex((h, i) => i > lv.activeHandIndex && !h.isDone);
+      if (nextIdx !== -1) {
+        lv.activeHandIndex = nextIdx;
+        lv.lastHelper = null;
+        lv.lastHelperRecorded = false;
+        lv.statusMessage = `切換至第 ${nextIdx + 1} 手牌，請選擇手勢。`;
+        renderLiveScreen();
+        return;
+      }
+
+      const anyRemaining = lv.hands.some(h => !h.isDone);
+      if (anyRemaining) {
+        settleLiveRound(false, false);
+      } else {
+        // 全部手牌皆爆牌或投降，直接結算
+        lv.phase = 'SETTLED';
+        lv.dealerHoleHidden = false;
+        let roundNet = 0;
+        let losses = 0;
+        lv.hands.forEach(h => {
+          roundNet += h.netDelta;
+          if (h.netDelta < 0) losses += 1;
+        });
+        if (lv.insuranceWager > 0) {
+          const dEval = evaluateHand(lv.dealerCards);
+          roundNet += dEval.isBlackjack ? lv.insuranceWager * 2 : -lv.insuranceWager;
+        }
+        lv.netUnits += roundNet;
+        lv.handsPlayed += 1;
+        if (losses > 0) lv.losses += 1;
+        else lv.pushes += 1;
+        const sign = roundNet >= 0 ? '+' : '';
+        lv.statusMessage = `本局結算：${sign}${roundNet.toFixed(1)} 注`;
+        renderLiveScreen();
+      }
+    }
+
+    function canSplitCurrentHand(hand) {
+      const lv = appState.live;
+      if (lv.hands.length >= 2) return false;
+      if (hand.cards.length !== 2) return false;
+      const v1 = hand.cards[0].rank === 'A' ? 'A' : (cardPointValue(hand.cards[0].rank) === 10 ? '10' : hand.cards[0].rank);
+      const v2 = hand.cards[1].rank === 'A' ? 'A' : (cardPointValue(hand.cards[1].rank) === 10 ? '10' : hand.cards[1].rank);
+      return v1 === v2;
+    }
+
+    function handleLiveGesture(action) {
+      const lv = appState.live;
+      if (lv.phase !== 'PLAYER_TURN') return;
+
+      const hand = lv.hands[lv.activeHandIndex];
+      if (!hand || hand.isDone) return;
+
+      // 紀錄第 3 張牌及後續抉擇時是否跟隨建議
+      if (hand.cards.length >= 3 && lv.lastHelper && !lv.lastHelperRecorded) {
+        lv.helperTotal += 1;
+        if (action === lv.lastHelper.recommended) {
+          lv.helperFollowed += 1;
+        }
+        lv.lastHelperRecorded = true;
+      }
+
+      const shoe = createShuffledSixDecks();
+
+      if (action === 'H') {
+        // 點（要牌）
+        hand.cards.push(shoe.pop());
+        const evalNow = evaluateHand(hand.cards);
+        if (evalNow.isBust) {
+          hand.isDone = true;
+          hand.netDelta = -hand.wager;
+          hand.outcomeText = `爆牌 (-${hand.wager.toFixed(1)} 注)`;
+          CueEngine.mistake();
+          lv.statusMessage = `手牌點數 ${evalNow.total} 爆牌！`;
+          advanceOrSettleAfterHand();
+          return;
+        }
+        if (evalNow.total === 21) {
+          hand.isDone = true;
+          CueEngine.success();
+          lv.statusMessage = '已達 21 點，自動停牌。';
+          advanceOrSettleAfterHand();
+          return;
+        }
+        CueEngine.success();
+        lv.lastHelperRecorded = false;
+        lv.statusMessage = `第 ${hand.cards.length} 張牌完成，進入第 ${hand.cards.length - 1} 次抉擇。`;
+        renderLiveScreen();
+        return;
+      }
+
+      if (action === 'S') {
+        // 揮（停牌）
+        hand.isDone = true;
+        CueEngine.success();
+        advanceOrSettleAfterHand();
+        return;
+      }
+
+      if (action === 'D') {
+        // 單指（加倍）：僅限兩張牌且未分A鎖定時
+        if (hand.cards.length !== 2 || hand.isSplitAce) return;
+        hand.wager *= 2;
+        hand.isDoubled = true;
+        hand.cards.push(shoe.pop());
+        const evalNow = evaluateHand(hand.cards);
+        if (evalNow.isBust) {
+          hand.netDelta = -hand.wager;
+          hand.outcomeText = `加倍爆牌 (-${hand.wager.toFixed(1)} 注)`;
+          CueEngine.mistake();
+        } else {
+          CueEngine.success();
+        }
+        hand.isDone = true;
+        advanceOrSettleAfterHand();
+        return;
+      }
+
+      if (action === 'P') {
+        // 雙指（分牌）
+        if (!canSplitCurrentHand(hand)) return;
+        const isAces = hand.cards[0].rank === 'A';
+        const cA = hand.cards[0];
+        const cB = hand.cards[1];
+        const n1 = shoe.pop();
+        const n2 = shoe.pop();
+
+        lv.hands = [
+          {
+            cards: [cA, n1],
+            wager: hand.wager,
+            isDoubled: false,
+            isSplitAce: isAces,
+            isDone: isAces,
+            outcomeText: '',
+            netDelta: 0
+          },
+          {
+            cards: [cB, n2],
+            wager: hand.wager,
+            isDoubled: false,
+            isSplitAce: isAces,
+            isDone: isAces,
+            outcomeText: '',
+            netDelta: 0
+          }
+        ];
+        lv.activeHandIndex = 0;
+        lv.lastHelper = null;
+        lv.lastHelperRecorded = false;
+        CueEngine.success();
+        if (isAces) {
+          settleLiveRound(false, false);
+        } else {
+          lv.statusMessage = '已拆分為兩手牌，請先操作第 1 手。';
+          renderLiveScreen();
+        }
+        return;
+      }
+
+      if (action === 'R') {
+        // 劃線（投降）：僅限起手兩張牌、未分牌且莊家明牌非 A
+        const dUp = lv.dealerCards[0];
+        if (hand.cards.length !== 2 || lv.hands.length > 1 || (dUp && dUp.rank === 'A')) return;
+        hand.isSurrendered = true;
+        hand.isDone = true;
+        hand.netDelta = -(hand.wager * 0.5);
+        hand.outcomeText = `投降 (-${(hand.wager * 0.5).toFixed(1)} 注)`;
+        CueEngine.success();
+        advanceOrSettleAfterHand();
+      }
+    }
+
+    function renderCardHtml(card, hidden = false) {
+      if (hidden) {
+        return `<div class="playing-card face-down text-xs font-bold">暗牌</div>`;
+      }
+      const redCls = card.isRed ? 'red-suit' : '';
+      return `
+        <div class="playing-card ${redCls} tabular-nums">
+          <div class="text-sm font-bold">${card.rank}</div>
+          <div class="text-[11px]">${card.suit}</div>
+        </div>
+      `;
+    }
+
+    function renderLiveScreen() {
+      const lv = appState.live;
+      els.betUnitVal.textContent = String(lv.betUnit);
+
+      const sign = lv.netUnits >= 0 ? '+' : '';
+      els.liveNetUnitsVal.textContent = `${sign}${lv.netUnits.toFixed(1)} 注`;
+      els.liveNetUnitsVal.style.color = lv.netUnits >= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
+      els.liveRecordVal.textContent = `${lv.handsPlayed} 局 · 勝 ${lv.wins} / 負 ${lv.losses} / 平 ${lv.pushes}`;
+
+      // 莊家牌面
+      const dUp = lv.dealerCards[0];
+      if (lv.dealerHoleHidden && dUp) {
+        els.dealerScoreTag.textContent = `明牌 ${dUp.rank}`;
+        els.dealerCardsRow.innerHTML =
+          renderCardHtml(dUp, false) +
+          renderCardHtml(lv.dealerCards[1], true);
+      } else {
+        const dEval = evaluateHand(lv.dealerCards);
+        els.dealerScoreTag.textContent = dEval.isBust ? `爆牌 (${dEval.total})` : `${dEval.isSoft ? '軟 ' : ''}${dEval.total} 點`;
+        els.dealerCardsRow.innerHTML = lv.dealerCards.map(c => renderCardHtml(c, false)).join('');
+      }
+
+      // 玩家手牌列表
+      const activeHand = lv.hands[lv.activeHandIndex] || lv.hands[0];
+      els.playerHandTitle.textContent = lv.hands.length > 1
+        ? `玩家手牌（共 ${lv.hands.length} 手 · 當前第 ${lv.activeHandIndex + 1} 手）`
+        : '玩家手牌';
+      els.playerWagerTag.textContent = activeHand ? `本手注碼 ${activeHand.wager.toFixed(1)} 注` : `注碼 ${lv.betUnit.toFixed(1)} 注`;
+
+      els.playerHandsContainer.innerHTML = lv.hands.map((h, idx) => {
+        const ev = evaluateHand(h.cards);
+        const isCur = idx === lv.activeHandIndex && lv.phase === 'PLAYER_TURN';
+        const scoreLabel = h.isSurrendered
+          ? '已投降'
+          : ev.isBust
+            ? `爆牌 (${ev.total})`
+            : `${ev.isSoft ? '軟 ' : ''}${ev.total} 點`;
+        const extraBadge = h.outcomeText
+          ? `<span class="ml-1.5 font-semibold" style="color: ${h.netDelta > 0 ? 'var(--accent-sage)' : h.netDelta < 0 ? 'var(--accent-terracotta)' : 'var(--text-secondary)'};">${h.outcomeText}</span>`
+          : '';
+        return `
+          <div class="p-2 rounded-xl" style="background-color: ${isCur ? 'rgba(108, 133, 156, 0.10)' : 'transparent'}; border: 1px solid ${isCur ? 'var(--accent-blue)' : 'transparent'};">
+            <div class="flex items-center justify-between text-[11px] mb-1 tabular-nums">
+              <span class="font-semibold" style="color: var(--text-primary);">第 ${idx + 1} 手 · ${scoreLabel}${extraBadge}</span>
+              <span style="color: var(--text-muted);">${h.wager.toFixed(1)} 注${h.isDoubled ? ' (加倍)' : ''}</span>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${h.cards.map(c => renderCardHtml(c, false)).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 保險條
+      els.insuranceBar.classList.toggle('hidden', lv.phase !== 'INSURANCE');
+      els.insuranceBar.classList.toggle('flex', lv.phase === 'INSURANCE');
+
+      // 首次要牌後（第 3 張牌及後續第二次抉擇起）自動展開即時機率與建議卡
+      const showHelper = lv.phase === 'PLAYER_TURN' && activeHand && activeHand.cards.length >= 3 && !activeHand.isDone;
+      if (showHelper) {
+        const visible = [...lv.dealerCards.slice(0, 1)];
+        lv.hands.forEach(h => h.cards.forEach(c => visible.push(c)));
+        const helper = computePostHitHelper(activeHand.cards, dUp, visible);
+        lv.lastHelper = helper;
+
+        els.postHitHelperCard.classList.remove('hidden');
+        els.helperDecisionStageTag.textContent = `首次要牌後 · 第 ${activeHand.cards.length - 1} 次抉擇 (${activeHand.cards.length} 張牌)`;
+        els.helperRecBadge.textContent = `建議：${GESTURE_LABELS[helper.recommended]}（${helper.recommended === 'H' ? '要牌' : '停牌'}）`;
+        els.helperBustRate.textContent = `${helper.bustRate.toFixed(1)}%`;
+        els.helperBustRate.style.color = helper.bustRate >= 50 ? 'var(--accent-terracotta)' : 'var(--text-primary)';
+
+        const hSign = helper.hitEv >= 0 ? '+' : '';
+        const sSign = helper.standEv >= 0 ? '+' : '';
+        els.helperHitEv.textContent = `${hSign}${helper.hitEv.toFixed(2)}`;
+        els.helperStandEv.textContent = `${sSign}${helper.standEv.toFixed(2)}`;
+        els.helperHitEv.style.color = helper.recommended === 'H' ? 'var(--accent-sage)' : 'var(--text-secondary)';
+        els.helperStandEv.style.color = helper.recommended === 'S' ? 'var(--accent-sage)' : 'var(--text-secondary)';
+      } else {
+        els.postHitHelperCard.classList.add('hidden');
+      }
+
+      // 底部手勢鍵可用狀態（要牌拿第 3 張牌後鎖定單指/雙指/劃線）
+      const isTurn = lv.phase === 'PLAYER_TURN' && activeHand && !activeHand.isDone;
+      const canDouble = isTurn && activeHand.cards.length === 2 && !activeHand.isSplitAce;
+      const canSplit = isTurn && canSplitCurrentHand(activeHand);
+      const canSurrender = isTurn && activeHand.cards.length === 2 && lv.hands.length === 1 && (!dUp || dUp.rank !== 'A');
+
+      const enabledMap = {
+        H: isTurn,
+        S: isTurn,
+        D: canDouble,
+        P: canSplit,
+        R: canSurrender
+      };
+
+      els.actionButtons.forEach(btn => {
+        const act = btn.dataset.action;
+        btn.disabled = !enabledMap[act];
+        btn.classList.remove('correct-flash', 'wrong-flash');
+      });
+
+      els.feedbackText.style.color = lv.phase === 'SETTLED' ? 'var(--text-primary)' : 'var(--text-secondary)';
+      els.feedbackText.textContent = lv.statusMessage;
+      els.evDeltaBadge.textContent = '';
+
+      els.liveNextHandBar.classList.toggle('hidden', lv.phase !== 'SETTLED');
+    }
+
+    function openLiveSummaryModal() {
+      const lv = appState.live;
+      const sign = lv.netUnits >= 0 ? '+' : '';
+      const winRate = lv.handsPlayed > 0 ? Math.round((lv.wins / lv.handsPlayed) * 100) : 0;
+
+      els.sumNetUnits.textContent = `${sign}${lv.netUnits.toFixed(1)} 注`;
+      els.sumNetUnits.style.color = lv.netUnits >= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
+      els.sumHandsWinRate.textContent = `${lv.handsPlayed} 局 · ${winRate}%`;
+      els.sumWLP.textContent = `${lv.wins} / ${lv.losses} / ${lv.pushes}`;
+      els.sumHelperFollow.textContent = `${lv.helperFollowed} / ${lv.helperTotal}`;
+
+      els.liveSummaryModal.classList.remove('hidden');
+      els.liveSummaryModal.classList.add('flex');
+    }
+
+    function resetLiveSession() {
+      const lv = appState.live;
+      lv.netUnits = 0;
+      lv.handsPlayed = 0;
+      lv.wins = 0;
+      lv.losses = 0;
+      lv.pushes = 0;
+      lv.helperTotal = 0;
+      lv.helperFollowed = 0;
+      els.liveSummaryModal.classList.add('hidden');
+      els.liveSummaryModal.classList.remove('flex');
+      dealNewLiveHand();
+    }
+
+    function switchMode(newMode) {
+      if (appState.mode === newMode) return;
+      appState.mode = newMode;
+
+      const isMatrix = newMode === 'matrix';
+      els.tabMatrix.classList.toggle('active', isMatrix);
+      els.tabMatrix.setAttribute('aria-selected', String(isMatrix));
+      els.tabLive.classList.toggle('active', !isMatrix);
+      els.tabLive.setAttribute('aria-selected', String(!isMatrix));
+
+      els.matrixHeaderCard.classList.toggle('hidden', !isMatrix);
+      els.liveHeaderCard.classList.toggle('hidden', isMatrix);
+      els.matrixStage.classList.toggle('hidden', !isMatrix);
+      els.liveStage.classList.toggle('hidden', isMatrix);
+
+      if (isMatrix) {
+        els.liveNextHandBar.classList.add('hidden');
+        if (!appState.matrix.currentItem) {
+          appState.matrix.roundQueue = buildMatrixRoundQueue();
+          nextMatrixQuestion();
+        } else {
+          renderMatrixScreen();
+        }
+      } else {
+        if (appState.live.hands.length === 0) {
+          dealNewLiveHand();
+        } else {
+          renderLiveScreen();
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 全情境最優決策矩陣對照表渲染
+     * =========================================================================
      */
     function renderMatrixModal() {
       const cellClassMap = {
@@ -1414,27 +2118,41 @@
         `;
       }
 
-      const cur = state.currentItem;
-      els.matrixContent.innerHTML = `
-        <div class="surface-elevated p-2.5 text-xs" style="color: var(--text-secondary);">
-          當前題目：<strong style="color: var(--accent-blue);">基準 ${cur.ref} / 組合 ${cur.combo.label}（${cur.combo.tag}）</strong> → 最優手勢：<strong style="color: var(--accent-sage);">${GESTURE_LABELS[cur.optimal]}</strong>
-        </div>
-        ${buildTable('一、硬數值區間 (Hard Totals)', hardRows)}
-        ${buildTable('二、軟數值區間 (Soft Totals)', softRows)}
-        ${buildTable('三、成對數值區間 (Paired Values)', pairRows)}
-      `;
+      els.matrixContent.innerHTML =
+        buildTable('一、硬數值區間', hardRows) +
+        buildTable('二、軟數值區間', softRows) +
+        buildTable('三、成對數值區間', pairRows);
     }
 
-    // 事件監聽
+    // =========================================================================
+    // 事件綁定
+    // =========================================================================
+    els.tabMatrix.addEventListener('click', () => switchMode('matrix'));
+    els.tabLive.addEventListener('click', () => switchMode('live'));
+
     els.actionButtons.forEach(btn => {
-      btn.addEventListener('click', () => handleGestureInput(btn.dataset.action));
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.action;
+        if (appState.mode === 'matrix') {
+          handleMatrixGesture(act);
+        } else {
+          handleLiveGesture(act);
+        }
+      });
     });
 
     window.addEventListener('keydown', (e) => {
       if (!els.settlementModal.classList.contains('hidden')) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          startNextCycle();
+          startNextMatrixCycle();
+        }
+        return;
+      }
+      if (!els.liveSummaryModal.classList.contains('hidden')) {
+        if (e.key === 'Escape') {
+          els.liveSummaryModal.classList.add('hidden');
+          els.liveSummaryModal.classList.remove('flex');
         }
         return;
       }
@@ -1459,27 +2177,85 @@
         e.preventDefault();
         const target = document.getElementById(`btn-${act}`);
         if (target && !target.disabled) {
-          handleGestureInput(act);
+          if (appState.mode === 'matrix') handleMatrixGesture(act);
+          else handleLiveGesture(act);
         }
       }
     });
 
+    els.betMinusBtn.addEventListener('click', () => {
+      appState.live.betUnit = Math.max(1, appState.live.betUnit - 1);
+      els.betUnitVal.textContent = String(appState.live.betUnit);
+    });
+
+    els.betPlusBtn.addEventListener('click', () => {
+      appState.live.betUnit = Math.min(20, appState.live.betUnit + 1);
+      els.betUnitVal.textContent = String(appState.live.betUnit);
+    });
+
+    els.buyInsuranceBtn.addEventListener('click', () => {
+      const lv = appState.live;
+      if (lv.phase !== 'INSURANCE') return;
+      lv.insuranceWager = lv.betUnit * 0.5;
+      const dEval = evaluateHand(lv.dealerCards);
+      if (dEval.isBlackjack) {
+        settleLiveRound(false, true);
+      } else {
+        lv.phase = 'PLAYER_TURN';
+        lv.statusMessage = '莊家非 Blackjack，保險注碼將於結算時沒收；請選擇手勢。';
+        renderLiveScreen();
+      }
+    });
+
+    els.skipInsuranceBtn.addEventListener('click', () => {
+      const lv = appState.live;
+      if (lv.phase !== 'INSURANCE') return;
+      lv.insuranceWager = 0;
+      const dEval = evaluateHand(lv.dealerCards);
+      if (dEval.isBlackjack) {
+        settleLiveRound(false, true);
+      } else {
+        lv.phase = 'PLAYER_TURN';
+        lv.statusMessage = '莊家非 Blackjack，請選擇手勢。';
+        renderLiveScreen();
+      }
+    });
+
+    els.nextHandBtn.addEventListener('click', () => {
+      dealNewLiveHand();
+    });
+
+    els.settleResetBtn.addEventListener('click', () => {
+      openLiveSummaryModal();
+    });
+
+    els.continueLiveBtn.addEventListener('click', () => {
+      els.liveSummaryModal.classList.add('hidden');
+      els.liveSummaryModal.classList.remove('flex');
+    });
+
+    els.resetLiveBtn.addEventListener('click', () => {
+      resetLiveSession();
+    });
+
     els.themeToggleBtn.addEventListener('click', () => {
-      applyTheme(state.theme === 'dark' ? 'paper' : 'dark');
+      applyTheme(appState.theme === 'dark' ? 'paper' : 'dark');
     });
 
     els.cueToggleBtn.addEventListener('click', () => {
-      state.cueEnabled = !state.cueEnabled;
-      els.cueToggleBtn.textContent = `震動:${state.cueEnabled ? '開' : '關'}`;
+      appState.cueEnabled = !appState.cueEnabled;
+      els.cueToggleBtn.textContent = `震動:${appState.cueEnabled ? '開' : '關'}`;
     });
 
     els.focusSelect.addEventListener('change', (e) => {
-      state.focus = e.target.value;
-      state.currentItem = generateNextItem();
-      renderCurrentItem();
+      appState.focus = e.target.value;
+      appState.matrix.roundQueue = buildMatrixRoundQueue();
+      appState.matrix.roundInCycle = 1;
+      appState.matrix.roundHistory = [];
+      nextMatrixQuestion();
     });
 
-    els.nextCycleBtn.addEventListener('click', startNextCycle);
+    els.nextCycleBtn.addEventListener('click', startNextMatrixCycle);
 
     els.gestureGuideBtn.addEventListener('click', () => {
       els.gestureModal.classList.remove('hidden');
@@ -1502,10 +2278,10 @@
       els.matrixModal.classList.remove('flex');
     });
 
-    // 啟動初始化
+    // 初始化
     applyTheme('dark');
-    state.currentItem = generateNextItem();
-    renderCurrentItem();
+    appState.matrix.roundQueue = buildMatrixRoundQueue();
+    nextMatrixQuestion();
   </script>
 </body>
 </html>
