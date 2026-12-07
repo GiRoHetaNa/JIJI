@@ -543,7 +543,7 @@
       flex-wrap: wrap;
     }
 
-    /* 保險提示列 */
+    /* 保險 / BJ 先拿 1 倍提示列 */
     .insurance-banner {
       padding: 10px 12px;
       display: flex;
@@ -1005,6 +1005,18 @@
               <span id="liveActiveWagerBadge" class="badge tabular-nums">本手注碼 3.0 注</span>
             </div>
             <div id="livePlayerHands" class="stage-stack" style="gap:8px;"></div>
+          </div>
+
+          <!-- 玩家起手 Blackjack 且莊家明牌為 Ace 或 10 點時詢問是否先拿 1 倍 -->
+          <div id="bjEvenMoneyBox" class="surface-elevated insurance-banner hidden">
+            <div style="font-size:12px;line-height:1.4;">
+              <strong style="color:var(--accent-amber);">玩家起手 Blackjack（莊家明牌 <span id="bjDealerUpLabel">A</span>）：是否先拿 1 倍（<span id="bjEvenMoneyGainLabel">+3.0</span> 注）？</strong>
+              <div style="font-size:11px;color:var(--text-secondary);">若不先拿：莊家兩張牌 BJ 則打平（+0.0 注），未成 BJ 則拿 1.5 倍（<span id="bjFullWinLabel">+4.5</span> 注）。</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button id="bjEvenMoneyYesBtn" type="button" class="pill-btn" style="color:var(--accent-sage);border-color:var(--accent-sage);">先拿 1 倍</button>
+              <button id="bjEvenMoneyNoBtn" type="button" class="pill-btn">不拿，看莊家</button>
+            </div>
           </div>
 
           <!-- 澳門規則保險提示列（莊家明牌 A 時詢問；選買或不買皆繼續進入玩家回合） -->
@@ -1753,13 +1765,14 @@
           edgeImpactPctSum: 0,
           decisionLogs: [],
 
-          // 階段: 'BETTING' | 'OPENING_DEAL' | 'INSURANCE' | 'PLAYER_TURN' | 'DEALING_ANIM' | 'DEALER_TURN' | 'PENDING_SETTLE' | 'SETTLED'
+          // 階段: 'BETTING' | 'OPENING_DEAL' | 'BJ_EVEN_MONEY' | 'INSURANCE' | 'PLAYER_TURN' | 'DEALING_ANIM' | 'DEALER_TURN' | 'PENDING_SETTLE' | 'SETTLED'
           phase: 'BETTING',
           shoe: buildShuffledSixDecks(),
           dealerCards: [],
           hands: [],
           activeHandIdx: 0,
           insuranceBet: 0,
+          bjChoseEvenMoney: false,
           lastRoundNet: 0,
           lastPerHandLines: [],
           currentHelper: null,
@@ -1828,6 +1841,13 @@
         livePlayerHeaderLabel: document.getElementById('livePlayerHeaderLabel'),
         liveActiveWagerBadge: document.getElementById('liveActiveWagerBadge'),
         livePlayerHands: document.getElementById('livePlayerHands'),
+
+        bjEvenMoneyBox: document.getElementById('bjEvenMoneyBox'),
+        bjDealerUpLabel: document.getElementById('bjDealerUpLabel'),
+        bjEvenMoneyGainLabel: document.getElementById('bjEvenMoneyGainLabel'),
+        bjFullWinLabel: document.getElementById('bjFullWinLabel'),
+        bjEvenMoneyYesBtn: document.getElementById('bjEvenMoneyYesBtn'),
+        bjEvenMoneyNoBtn: document.getElementById('bjEvenMoneyNoBtn'),
 
         insuranceBox: document.getElementById('insuranceBox'),
         insCostLabel: document.getElementById('insCostLabel'),
@@ -2095,11 +2115,18 @@
 
       /* =====================================================================
          模式二：實際遊玩（澳門金沙 ENHC / ES10 規則）
-         - 注碼範圍 1 ~ 90 注，快捷籌碼 3 / 4 / 5 / 12 / 18
-         - 洗牌模式：每局都洗 vs 用完再洗（剩餘張數不足門檻時重洗，預設 20 張可調）
-         - 投降限制：僅在莊家明牌為 Ace 時不可投降，其餘起手兩張未分牌皆可投降
-         - 發牌與結算節奏：起手 300ms / 玩家 700ms / 莊家 900ms / 單局結算 1500ms
+         - 玩家兩張牌 Blackjack：
+           * 莊家明牌為 Ace 或 10 點牌（10/J/Q/K）：詢問是否先拿 1 倍
+             - 選先拿 1 倍：直接拿 +1.0 倍注碼並結束本局
+             - 選不拿：莊家依規則補牌（軟 17 停牌）；若莊家兩張牌成 BJ 則打平（+0.0），否則玩家拿 1.5 倍
+           * 莊家明牌非 Ace 且非 10 點牌：直接賠給玩家 1.5 倍
          ===================================================================== */
+      function isAceOrTenUpcard(card) {
+        if (!card) return false;
+        const norm = normalizeTenRank(card.rank);
+        return norm === 'A' || norm === '10';
+      }
+
       function canSurrenderHand(hand, dealerUpCard, handsList) {
         if (!hand || !Array.isArray(hand.cards) || hand.cards.length !== 2) return false;
         if (Array.isArray(handsList) && handsList.length > 1) return false;
@@ -2115,6 +2142,11 @@
         dom.panelBetAmountVal.textContent = String(lv.betUnit);
         dom.confirmBetDealBtn.textContent = `確認下注並發牌（${lv.betUnit} 注）`;
         dom.insCostLabel.textContent = (lv.betUnit * 0.5).toFixed(1);
+
+        const dUp = lv.dealerCards[0];
+        dom.bjDealerUpLabel.textContent = dUp ? dUp.rank : 'A';
+        dom.bjEvenMoneyGainLabel.textContent = `+${(lv.betUnit * 1.0).toFixed(1)}`;
+        dom.bjFullWinLabel.textContent = `+${(lv.betUnit * 1.5).toFixed(1)}`;
 
         for (const chipBtn of dom.quickChipBtns) {
           const cVal = parseInt(chipBtn.dataset.chip, 10);
@@ -2168,6 +2200,7 @@
         lv.hands = [];
         lv.activeHandIdx = 0;
         lv.insuranceBet = 0;
+        lv.bjChoseEvenMoney = false;
         lv.lastRoundNet = 0;
         lv.lastPerHandLines = [];
         lv.currentHelper = null;
@@ -2312,6 +2345,7 @@
         }];
         lv.activeHandIdx = 0;
         lv.insuranceBet = 0;
+        lv.bjChoseEvenMoney = false;
         lv.lastRoundNet = 0;
         lv.lastPerHandLines = [];
         lv.currentHelper = null;
@@ -2338,18 +2372,28 @@
 
         const pScore = scoreHand(lv.hands[0].cards);
 
-        if (d1.rank === 'A' && !pScore.isBlackjack) {
+        // 玩家兩張牌 Blackjack 分支
+        if (pScore.isBlackjack) {
+          lv.hands[0].isDone = true;
+          if (isAceOrTenUpcard(d1)) {
+            lv.phase = 'BJ_EVEN_MONEY';
+            lv.feedbackMsg = `玩家起手 Blackjack，莊家明牌為 ${d1.rank}：請選擇是否先拿 1 倍。`;
+            lv.feedbackDelta = '';
+            renderLiveMode();
+            return;
+          }
+          lv.feedbackMsg = '玩家起手 Blackjack（莊家明牌非 A/10），直接賠付 1.5 倍！';
+          await sleep(DELAY_SETTLE);
+          finalizeAndShowLiveSettlement(true);
+          return;
+        }
+
+        // 莊家明牌為 A（玩家非 Blackjack）時詢問保險
+        if (d1.rank === 'A') {
           lv.phase = 'INSURANCE';
           lv.feedbackMsg = '莊家明牌為 A，請決定是否買保險（買或不買皆繼續進入玩家行動）。';
           lv.feedbackDelta = '';
           renderLiveMode();
-          return;
-        }
-
-        if (pScore.isBlackjack) {
-          lv.hands[0].isDone = true;
-          lv.feedbackMsg = '玩家起手 Blackjack！輪到莊家發牌確認。';
-          await runDealerTurnAndDelayedSettlement(true);
           return;
         }
 
@@ -2366,9 +2410,31 @@
         lv.currentHelper = null;
         renderLiveMode();
 
+        // 玩家起手 BJ 且不拿 1 倍時，莊家最多補至 2 張牌判定是否形成兩張牌 BJ（若未成 BJ 則玩家直接拿 1.5 倍）
+        if (playerNaturalBj) {
+          lv.feedbackMsg = '莊家確認是否形成兩張牌 Blackjack...';
+          renderLiveMode();
+          if (lv.dealerCards.length < 2) {
+            await sleep(DELAY_DEALER);
+            lv.dealerCards.push(drawCardFromShoe());
+            renderLiveMode();
+          }
+          const dTwoScore = scoreHand(lv.dealerCards);
+          if (dTwoScore.isBlackjack) {
+            lv.feedbackMsg = '莊家兩張牌 Blackjack，本局與玩家打平...';
+          } else {
+            lv.feedbackMsg = '莊家兩張牌未成 Blackjack，玩家獲得 1.5 倍彩金...';
+          }
+          renderLiveMode();
+          lv.phase = 'PENDING_SETTLE';
+          await sleep(DELAY_SETTLE);
+          finalizeAndShowLiveSettlement(true);
+          return;
+        }
+
         const hasActivePlayerHand = lv.hands.some(h => !h.isSurrendered && !scoreHand(h.cards).isBust);
 
-        if (hasActivePlayerHand || playerNaturalBj) {
+        if (hasActivePlayerHand) {
           lv.feedbackMsg = '輪到莊家補牌（軟 17 停牌）...';
           renderLiveMode();
           while (true) {
@@ -2386,12 +2452,13 @@
 
         await sleep(DELAY_SETTLE);
 
-        finalizeAndShowLiveSettlement(playerNaturalBj);
+        finalizeAndShowLiveSettlement(false);
       }
 
       function finalizeAndShowLiveSettlement(playerNaturalBj) {
         const lv = state.live;
         const dScore = scoreHand(lv.dealerCards);
+        const dealerTwoCardBj = lv.dealerCards.length === 2 && dScore.total === 21;
         const dealerNaturalBj = dScore.isBlackjack;
 
         let roundNet = 0;
@@ -2425,13 +2492,27 @@
             h.net = -h.wager;
             h.resultText = `爆牌 ${h.net.toFixed(1)} 注`;
             handLossCnt += 1;
+          } else if (isSingleHandBj && lv.bjChoseEvenMoney) {
+            h.net = h.wager * 1.0;
+            h.resultText = `先拿 1 倍 +${h.net.toFixed(1)} 注`;
+            handWinCnt += 1;
+          } else if (isSingleHandBj && isAceOrTenUpcard(lv.dealerCards[0]) && lv.dealerCards.length >= 2) {
+            if (dealerTwoCardBj) {
+              h.net = 0;
+              h.resultText = '莊家兩張牌 BJ 打平 +0.0 注';
+              handPushCnt += 1;
+            } else {
+              h.net = h.wager * 1.5;
+              h.resultText = `莊家未成 BJ · 1.5 倍 +${h.net.toFixed(1)} 注`;
+              handWinCnt += 1;
+            }
           } else if (isSingleHandBj && dealerNaturalBj) {
             h.net = 0;
             h.resultText = '雙方 BJ 平手 +0.0 注';
             handPushCnt += 1;
           } else if (isSingleHandBj) {
             h.net = h.wager * 1.5;
-            h.resultText = `Blackjack 3:2 +${h.net.toFixed(1)} 注`;
+            h.resultText = `Blackjack 1.5 倍 +${h.net.toFixed(1)} 注`;
             handWinCnt += 1;
           } else if (dealerNaturalBj) {
             h.net = -h.wager;
@@ -2473,7 +2554,9 @@
           lv.pushes += 1;
         }
 
-        const dText = dScore.isBust ? `莊家爆牌(${dScore.total})` : `莊家 ${dScore.total} 點`;
+        const dText = lv.bjChoseEvenMoney
+          ? '提前鎖定 1 倍'
+          : (dScore.isBust ? `莊家爆牌(${dScore.total})` : `莊家 ${dScore.total} 點`);
         const rSign = roundNet >= 0 ? '+' : '';
         lv.phase = 'SETTLED';
         lv.feedbackMsg = `本局結算完成（${dText}），點擊下方按鈕進入下一局下注。`;
@@ -2646,6 +2729,7 @@
         dom.topBetIncBtn.disabled = !isBetting;
 
         if (isBetting) {
+          dom.bjEvenMoneyBox.classList.add('hidden');
           dom.insuranceBox.classList.add('hidden');
           dom.postHitHelperCard.classList.add('hidden');
 
@@ -2719,6 +2803,7 @@
           `;
         }).join('');
 
+        dom.bjEvenMoneyBox.classList.toggle('hidden', lv.phase !== 'BJ_EVEN_MONEY');
         dom.insuranceBox.classList.toggle('hidden', lv.phase !== 'INSURANCE');
 
         const showHelper = lv.phase === 'PLAYER_TURN' && activeHand && activeHand.cards.length >= 3 && !activeHand.isDone;
@@ -3003,6 +3088,21 @@
         }
 
         dom.confirmBetDealBtn.addEventListener('click', confirmBetAndDealOpening);
+
+        // 玩家起手 Blackjack 遇莊家 A 或 10 點：先拿 1 倍 vs 看莊家結果
+        dom.bjEvenMoneyYesBtn.addEventListener('click', () => {
+          const lv = state.live;
+          if (lv.phase !== 'BJ_EVEN_MONEY') return;
+          lv.bjChoseEvenMoney = true;
+          finalizeAndShowLiveSettlement(true);
+        });
+
+        dom.bjEvenMoneyNoBtn.addEventListener('click', async () => {
+          const lv = state.live;
+          if (lv.phase !== 'BJ_EVEN_MONEY') return;
+          lv.bjChoseEvenMoney = false;
+          await runDealerTurnAndDelayedSettlement(true);
+        });
 
         dom.insuranceYesBtn.addEventListener('click', () => {
           const lv = state.live;
