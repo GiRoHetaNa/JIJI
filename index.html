@@ -1169,10 +1169,10 @@
       /* =====================================================================
          發牌與結算節奏延遲常數（自訂毫秒規格）
          ===================================================================== */
-      const DELAY_OPENING = 600;  // 起手發牌間隔 300ms
-      const DELAY_PLAYER  = 1200;  // 玩家補牌／加倍／分牌間隔 700ms
-      const DELAY_DEALER  = 1200;  // 莊家補牌間隔 900ms
-      const DELAY_SETTLE  = 2200; // 莊家補完牌後單局結算延遲 1500ms
+      const DELAY_OPENING = 300;  // 起手發牌間隔 300ms
+      const DELAY_PLAYER  = 700;  // 玩家補牌／加倍／分牌間隔 700ms
+      const DELAY_DEALER  = 900;  // 莊家補牌間隔 900ms
+      const DELAY_SETTLE  = 1500; // 莊家補完牌後單局結算延遲 1500ms
 
       /* =====================================================================
          常數與手勢名稱對應（澳門金沙 ENHC / ES10 / S17 規則）
@@ -2489,17 +2489,21 @@
         if (isBetting) {
           dom.insuranceBox.classList.add('hidden');
           dom.postHitHelperCard.classList.add('hidden');
-          dom.settlementDetailBox.classList.add('hidden');
-          dom.nextRoundContainer.classList.add('hidden');
 
-          for (const btn of dom.gestureButtons) {
-            btn.disabled = true;
-            btn.classList.remove('flash-good', 'flash-bad');
+          // 僅在目前處於「實際遊玩」模式時，才覆蓋共用提示列與鎖定底部手勢鍵
+          if (state.mode === 'live') {
+            dom.settlementDetailBox.classList.add('hidden');
+            dom.nextRoundContainer.classList.add('hidden');
+
+            for (const btn of dom.gestureButtons) {
+              btn.disabled = true;
+              btn.classList.remove('flash-good', 'flash-bad');
+            }
+
+            dom.feedbackText.style.color = 'var(--text-secondary)';
+            dom.feedbackText.textContent = lv.feedbackMsg;
+            dom.feedbackDeltaText.textContent = '';
           }
-
-          dom.feedbackText.style.color = 'var(--text-secondary)';
-          dom.feedbackText.textContent = lv.feedbackMsg;
-          dom.feedbackDeltaText.textContent = '';
           return;
         }
 
@@ -2746,13 +2750,33 @@
         dom.liveStage.classList.toggle('hidden', isMatrix);
 
         if (isMatrix) {
-          if (!state.matrix.queue || state.matrix.queue.length === 0) {
+          const m = state.matrix;
+          if (!m.queue || m.queue.length === 0) {
             initMatrixCycle(false);
-          } else if (state.matrix.roundCompleted) {
+          } else if (m.roundCompleted) {
+            const lastRec = m.history[m.history.length - 1];
+            dom.settlementDetailBox.classList.remove('hidden');
             dom.nextRoundContainer.classList.remove('hidden');
+            if (lastRec) {
+              dom.feedbackText.style.color = 'var(--accent-sage)';
+              dom.feedbackText.textContent = `最佳手勢【${ACTION_FULL_NAMES[lastRec.optimal]}】— ${lastRec.reason}`;
+              dom.feedbackDeltaText.style.color = 'var(--accent-sage)';
+              dom.feedbackDeltaText.textContent = `ΔEV ${(lastRec.evDelta * 100).toFixed(1)}%`;
+            }
+            for (const btn of dom.gestureButtons) {
+              btn.disabled = true;
+            }
             renderMatrixMode();
           } else {
             dom.nextRoundContainer.classList.add('hidden');
+            dom.settlementDetailBox.classList.add('hidden');
+            dom.feedbackText.style.color = 'var(--text-secondary)';
+            dom.feedbackText.textContent = '請選擇最佳澳門牌桌手勢。';
+            dom.feedbackDeltaText.textContent = '';
+            for (const btn of dom.gestureButtons) {
+              btn.disabled = false;
+              btn.classList.remove('flash-good', 'flash-bad');
+            }
             renderMatrixMode();
           }
         } else {
