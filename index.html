@@ -71,7 +71,7 @@
       overscroll-behavior: none;
     }
 
-    /* 100dvh 視窗高度與安全區域鎖定 */
+    /* 手機直向 100dvh 與安全區域避讓 */
     .app-shell {
       display: flex;
       flex-direction: column;
@@ -1032,7 +1032,7 @@
     function computePostHitHelper(playerCards, dealerUpCard, visibleCards) {
       const counts = {};
       RANKS.forEach(r => {
-        counts[r] = 6 * 4; // 每種牌面 6 副 * 4 花色 = 24 張
+        counts[r] = 6 * 4;
       });
       visibleCards.forEach(c => {
         if (counts[c.rank] !== undefined && counts[c.rank] > 0) {
@@ -1097,7 +1097,6 @@
       const upRank = dealerUpCard ? (cardPointValue(dealerUpCard.rank) === 10 ? '10' : dealerUpCard.rank) : '10';
       const rNum = upRank === 'A' ? 11 : parseInt(upRank, 10);
 
-      // 若為第 3 張牌及後續二次抉擇，直接使用即時分析卡的要牌/停牌 EV 比較
       if (hand.cards.length >= 3 && helperData) {
         const best = helperData.recommended;
         const deltaEv = helperData.evGap;
@@ -1111,19 +1110,17 @@
             edgeImpact,
             note: `第${hand.cards.length}張牌選【${GESTURE_LABELS[chosenAction]}】符合最優策略`
           };
-        } else {
-          const edgeImpact = +(deltaEv * 0.65);
-          return {
-            best,
-            deltaEv,
-            isHighLev,
-            edgeImpact,
-            note: `第${hand.cards.length}張牌選【${GESTURE_LABELS[chosenAction]}】，建議【${GESTURE_LABELS[best]}】`
-          };
         }
+        const edgeImpact = +(deltaEv * 0.65);
+        return {
+          best,
+          deltaEv,
+          isHighLev,
+          edgeImpact,
+          note: `第${hand.cards.length}張牌選【${GESTURE_LABELS[chosenAction]}】，建議【${GESTURE_LABELS[best]}】`
+        };
       }
 
-      // 兩張牌階段：映射至最接近的矩陣組合進行基本策略比對
       const u1 = hand.cards[0].rank === 'A' ? 'A' : (cardPointValue(hand.cards[0].rank) === 10 ? '10' : hand.cards[0].rank);
       const u2 = hand.cards[1].rank === 'A' ? 'A' : (cardPointValue(hand.cards[1].rank) === 10 ? '10' : hand.cards[1].rank);
 
@@ -1140,7 +1137,6 @@
 
       const evalRes = evaluateDecision(mappedCombo, upRank);
       let best = evalRes.optimal;
-      // 分牌後或不能投降/不能分牌時調整合法最優解
       if (best === 'P' && (hand.cards.length !== 2 || allHandsCount >= 2)) {
         best = ev.total >= 17 ? 'S' : (ev.total === 11 && rNum <= 9 ? 'D' : 'H');
       }
@@ -1181,7 +1177,6 @@
       cueEnabled: true,
       focus: 'all',
 
-      // 矩陣邏輯（13 局一輪 + 不重複洗牌池 + 手動停留等待「下一局」）
       matrix: {
         cycle: 1,
         roundInCycle: 1,
@@ -1197,7 +1192,6 @@
         awaitingNextRound: false
       },
 
-      // 實際遊玩（6 副牌每局重洗 + 完整下注/保險/分牌/加倍/投降/輸贏結算 + 逐次賭場優勢影響）
       live: {
         betUnit: 1,
         netUnits: 0,
@@ -1213,7 +1207,7 @@
         shoe: [],
         dealerCards: [],
         dealerHoleHidden: true,
-        hands: [], // [{ cards, wager, isDoubled, isSplitAce, isSurrendered, isDone, outcomeText, netDelta }]
+        hands: [],
         activeHandIndex: 0,
         insuranceWager: 0,
         lastRoundNet: 0,
@@ -1352,7 +1346,6 @@
         refPool = ['10', '10', '6', 'A', '9', '5'];
       }
 
-      // 產生候選組合（優先錯開相同 comboId，並融入錯題加權）
       const candidates = [];
       const mistakeKeys = Object.keys(m.adaptiveWeights).filter(k => m.adaptiveWeights[k] > 0);
       mistakeKeys.forEach(k => {
@@ -1374,7 +1367,6 @@
         if (candidates.length >= CYCLE_ROUNDS + 6) break;
       }
 
-      // 選出 13 題並做相鄰牌型（hard / soft / pair）錯開
       const pickedPool = [
         ...candidates.filter(c => c.priority).slice(0, 3),
         ...shuffleArray(candidates.filter(c => !c.priority))
@@ -1678,7 +1670,7 @@
 
     function dealNewLiveHand() {
       const lv = appState.live;
-      lv.shoe = createShuffledSixDecks(); // 每局重新洗牌 6 副牌（312 張）
+      lv.shoe = createShuffledSixDecks();
 
       const p1 = drawFromLiveShoe();
       const d1 = drawFromLiveShoe();
@@ -1706,7 +1698,6 @@
       const pEval = evaluateHand(lv.hands[0].cards);
       const dEval = evaluateHand(lv.dealerCards);
 
-      // 莊家明牌為 A 且玩家非起手 Blackjack 時詢問保險
       if (d1.rank === 'A' && !pEval.isBlackjack) {
         lv.phase = 'INSURANCE';
         lv.statusMessage = '莊家明牌為 A，可選擇投保（0.5 注）或不買。';
@@ -1714,7 +1705,6 @@
         return;
       }
 
-      // 起手 Blackjack 立即判定並結算
       if (pEval.isBlackjack || dEval.isBlackjack) {
         settleLiveRound(pEval.isBlackjack, dEval.isBlackjack);
         return;
@@ -1741,7 +1731,6 @@
         return !ev.isBust;
       });
 
-      // 起手雙方皆非 Blackjack 且至少有一手未爆牌/未投降時，莊家依規則補牌至 >= 17（軟 17 停牌）
       if (!playerBj && !dealerBj && hasActiveNonBustHand) {
         while (true) {
           const dEval = evaluateHand(lv.dealerCards);
@@ -1756,7 +1745,6 @@
       let handLosses = 0;
       let handPushes = 0;
 
-      // 保險結算：莊家有天然 Blackjack 賠 2 倍保險注碼，否則沒收保險注碼
       if (lv.insuranceWager > 0) {
         if (dEval.isBlackjack) {
           roundNet += lv.insuranceWager * 2;
@@ -1851,7 +1839,6 @@
         return;
       }
 
-      // 所有手牌皆已完成（停牌、爆牌、加倍、投降或分A），一律進入完整結算
       settleLiveRound(false, false);
     }
 
@@ -2008,7 +1995,6 @@
       els.liveNetUnitsVal.style.color = lv.netUnits >= 0 ? 'var(--accent-sage)' : 'var(--accent-terracotta)';
       els.liveRecordVal.textContent = `${lv.handsPlayed} 局 · 勝 ${lv.wins} / 負 ${lv.losses} / 平 ${lv.pushes}`;
 
-      // 莊家牌面
       const dUp = lv.dealerCards[0];
       if (lv.dealerHoleHidden && dUp) {
         els.dealerScoreTag.textContent = `明牌 ${dUp.rank}`;
@@ -2021,7 +2007,6 @@
         els.dealerCardsRow.innerHTML = lv.dealerCards.map(c => renderCardHtml(c, false)).join('');
       }
 
-      // 玩家手牌列表
       const activeHand = lv.hands[lv.activeHandIndex] || lv.hands[0];
       els.playerHandTitle.textContent = lv.hands.length > 1
         ? `玩家手牌（共 ${lv.hands.length} 手 · 當前第 ${lv.activeHandIndex + 1} 手）`
@@ -2052,11 +2037,9 @@
         `;
       }).join('');
 
-      // 保險條
       els.insuranceBar.classList.toggle('hidden', lv.phase !== 'INSURANCE');
       els.insuranceBar.classList.toggle('flex', lv.phase === 'INSURANCE');
 
-      // 首次要牌後（第 3 張牌及後續第二次抉擇起）自動展開即時機率與建議卡
       const showHelper = lv.phase === 'PLAYER_TURN' && activeHand && activeHand.cards.length >= 3 && !activeHand.isDone;
       if (showHelper) {
         const visible = [...lv.dealerCards.slice(0, 1)];
@@ -2080,7 +2063,6 @@
         els.postHitHelperCard.classList.add('hidden');
       }
 
-      // 底部手勢鍵可用狀態（要牌拿第 3 張牌後鎖定單指/雙指/劃線）
       const isTurn = lv.phase === 'PLAYER_TURN' && activeHand && !activeHand.isDone;
       const canDouble = isTurn && activeHand.cards.length === 2 && !activeHand.isSplitAce;
       const canSplit = isTurn && canSplitCurrentHand(activeHand);
@@ -2380,6 +2362,17 @@
 
     els.skipInsuranceBtn.addEventListener('click', () => {
       const lv = appState.live;
+      if (lv.phase !== 'INSURANCE') return;
+      const dEval = evaluateHand(lv.dealerCards);
+      if (dEval.isBlackjack) {
+        settleLiveRound(false, true);
+      } else {
+        lv.phase = 'PLAYER_TURN';
+        lv.statusMessage = '莊家非 Blackjack，請選擇手勢。';
+        renderLiveScreen();
+      }
+    });
+
     els.nextRoundBtn.addEventListener('click', () => {
       if (appState.mode === 'matrix') {
         const m = appState.matrix;
