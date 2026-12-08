@@ -161,6 +161,59 @@
       flex-wrap: wrap;
     }
 
+    .top-bar-primary {
+      display: flex;
+      width: 100%;
+    }
+
+    .top-bar-primary .mode-group {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .top-bar-primary .game-tab {
+      width: 100%;
+      text-align: center;
+    }
+
+    .top-bar-secondary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+
+    .top-bar-secondary .mode-group {
+      padding: 2px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .top-bar-secondary .mode-tab {
+      font-size: 12px;
+      padding: 4px 8px;
+      min-height: 28px;
+      white-space: nowrap;
+    }
+
+    .top-bar-secondary .utility-group {
+      gap: 4px;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      min-width: 0;
+    }
+
+    .top-bar-secondary .pill-btn {
+      font-size: 11px;
+      padding: 4px 7px;
+      min-height: 28px;
+      white-space: nowrap;
+      border-radius: 9px;
+    }
+
     .mode-group {
       display: inline-flex;
       background-color: var(--bg-surface);
@@ -1076,21 +1129,16 @@
   <div id="app" class="app-shell">
     <!-- 頂部兩層式固定導覽與狀態列 -->
     <header class="app-header">
-      <!-- 第一層：遊戲主切換（21 點 | 百家樂）與共用工具（震動 / 暖紙） -->
-      <div class="top-bar">
+      <!-- 第一層：遊戲主切換滿版（21 點 | 百家樂 各佔 50%） -->
+      <div class="top-bar top-bar-primary">
         <div class="mode-group" role="tablist" aria-label="遊戲主切換">
           <button id="gameTabBJ" type="button" role="tab" aria-selected="true" class="mode-tab game-tab active">21 點</button>
           <button id="gameTabBacc" type="button" role="tab" aria-selected="false" class="mode-tab game-tab">百家樂</button>
         </div>
-
-        <div class="utility-group">
-          <button id="vibrationBtn" type="button" class="pill-btn tabular-nums">震動:開</button>
-          <button id="themeBtn" type="button" class="pill-btn">暖紙</button>
-        </div>
       </div>
 
-      <!-- 第二層：依當前遊戲動態切換子模式與功能鍵 -->
-      <div class="top-bar">
+      <!-- 第二層：左側子模式切換 + 右側共用工具（震動 / 暖紙）與遊戲輔助功能鍵 -->
+      <div class="top-bar top-bar-secondary">
         <!-- 21 點子分頁 -->
         <div id="bjSubTabs" class="mode-group" role="tablist" aria-label="21點模式切換">
           <button id="tabMatrix" type="button" role="tab" aria-selected="true" class="mode-tab active">矩陣邏輯</button>
@@ -1103,16 +1151,22 @@
           <button id="tabBaccLive" type="button" role="tab" aria-selected="false" class="mode-tab">實際遊玩</button>
         </div>
 
-        <!-- 21 點輔助功能鍵 -->
-        <div id="bjUtils" class="utility-group">
-          <button id="gestureGuideBtn" type="button" class="pill-btn">手勢</button>
-          <button id="matrixChartBtn" type="button" class="pill-btn" style="color: var(--accent-blue);">對照</button>
-        </div>
+        <!-- 右側緊湊單列工具群組 -->
+        <div class="utility-group">
+          <button id="vibrationBtn" type="button" class="pill-btn tabular-nums">震動:開</button>
+          <button id="themeBtn" type="button" class="pill-btn">暖紙</button>
 
-        <!-- 百家樂輔助功能鍵 -->
-        <div id="baccUtils" class="utility-group hidden">
-          <button id="baccRoadBtn" type="button" class="pill-btn">路單</button>
-          <button id="baccMatrixBtn" type="button" class="pill-btn" style="color: var(--accent-blue);">矩陣</button>
+          <!-- 21 點輔助功能鍵 -->
+          <div id="bjUtils" class="utility-group">
+            <button id="gestureGuideBtn" type="button" class="pill-btn">手勢</button>
+            <button id="matrixChartBtn" type="button" class="pill-btn" style="color: var(--accent-blue);">對照</button>
+          </div>
+
+          <!-- 百家樂輔助功能鍵 -->
+          <div id="baccUtils" class="utility-group hidden">
+            <button id="baccRoadBtn" type="button" class="pill-btn">路單</button>
+            <button id="baccMatrixBtn" type="button" class="pill-btn" style="color: var(--accent-blue);">矩陣</button>
+          </div>
         </div>
       </div>
 
