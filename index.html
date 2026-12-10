@@ -2082,6 +2082,8 @@
         { id: 'P_44', type: 'pair', c1: '4', c2: '4', label: '4 · 4', desc: '成對 4' },
         { id: 'P_33', type: 'pair', c1: '3', c2: '3', label: '3 · 3', desc: '成對 3' },
         { id: 'P_22', type: 'pair', c1: '2', c2: '2', label: '2 · 2', desc: '成對 2' },
+        { id: 'P_55', type: 'pair', c1: '5', c2: '5', label: '5 · 5', desc: '成對 5' },
+        { id: 'P_TT', type: 'pair', c1: '10', c2: '10', label: '10 · 10', desc: '成對 10' },
 
         { id: 'S_19', type: 'soft', c1: 'A', c2: '8', total: 19, label: 'A · 8', desc: '軟 19' },
         { id: 'S_18', type: 'soft', c1: 'A', c2: '7', total: 18, label: 'A · 7', desc: '軟 18' },
@@ -2238,7 +2240,15 @@
             }
             return { optimal: 'H', evDelta: 0.024, reason: '4-4 合計 8 直接「點」要牌。' };
           }
-          if (dVal >= 2 && dVal <= 7) {
+          if (scenario.c1 === '10') {
+            return { optimal: 'S', evDelta: 0.040, reason: '10-10 合計 20 點為強牌，一律「揮」停，不拆分。' };
+          }
+          if (scenario.c1 === '5') {
+            // 5-5 視同硬 10，不拆分
+            if (dVal >= 2 && dVal <= 9) return { optimal: 'D', evDelta: 0.128, reason: '5-5 視同硬 10，對 2~9「單指」加倍。' };
+            return { optimal: 'H', evDelta: 0.042, reason: '5-5 視同硬 10，對 10 或 A（ENHC 規則）選擇「點」要牌。' };
+          }
+          if ((scenario.c1 === '2' || scenario.c1 === '3') && dVal >= 2 && dVal <= 7) {
             return { optimal: 'P', evDelta: 0.056, reason: `${scenario.c1}-${scenario.c1} 對 2~7 執行「雙指」拆分。` };
           }
           return { optimal: 'H', evDelta: 0.025, reason: `${scenario.c1}-${scenario.c1} 對 8~A 選擇「點」要牌。` };
@@ -2659,6 +2669,7 @@
           decisionLogs: [],
 
           phase: 'BETTING',
+          roundGen: 0, // 局次世代計數：重洗時 +1，進行中的 async 在 await 後比對，不符即中止
           shoe: buildShuffledDecks(6),
           dealerCards: [],
           hands: [],
@@ -2714,6 +2725,7 @@
           roadHistory: [], // { winner: 'B'|'P'|'T', pPair: bool, bPair: bool, bankerSix: bool }
 
           phase: 'BETTING', // 'BETTING' | 'DEALING' | 'SETTLED'
+          roundGen: 0, // 局次世代計數：重洗時 +1，進行中的 async 在 await 後比對，不符即中止
           shoe: [],
           burnInfoText: '',
           playerCards: [],
@@ -3187,7 +3199,8 @@
       function canSurrenderHand(hand, dealerUpCard, handsList) {
         if (!hand || !Array.isArray(hand.cards) || hand.cards.length !== 2) return false;
         if (Array.isArray(handsList) && handsList.length > 1) return false;
-        if (!dealerUpCard || normalizeTenRank(dealerUpCard.rank) === 'A') return false;
+        // ES10：僅莊家明牌為 10 時可早期投降（明牌 A 不可投降，2~9 亦不可）
+        if (!dealerUpCard || normalizeTenRank(dealerUpCard.rank) !== '10') return false;
         return true;
       }
 
@@ -3367,6 +3380,7 @@
       async function confirmBetAndDealOpening() {
         const lv = state.live;
         if (lv.phase !== 'BETTING') return;
+        const gen = lv.roundGen;
 
         lv.didReshuffleThisRound = false;
         if (lv.shuffleMode === 'per_round') {
@@ -3408,11 +3422,13 @@
         lv.hands[0].cards.push(drawCardFromBJShoe());
         renderLiveMode();
         await sleep(DELAY_OPENING);
+        if (lv.roundGen !== gen) return;
 
         const d1 = drawCardFromBJShoe();
         lv.dealerCards.push(d1);
         renderLiveMode();
         await sleep(DELAY_OPENING);
+        if (lv.roundGen !== gen) return;
 
         lv.hands[0].cards.push(drawCardFromBJShoe());
         renderLiveMode();
@@ -3421,15 +3437,23 @@
 
         if (pScore.isBlackjack) {
           lv.hands[0].isDone = true;
-          if (isAceOrTenUpcard(d1)) {
+          if (d1.rank === 'A') {
             lv.phase = 'BJ_EVEN_MONEY';
             lv.feedbackMsg = `玩家起手 Blackjack，莊家明牌為 ${d1.rank}：請選擇是否先拿 1 倍。`;
             lv.feedbackDelta = '';
             renderLiveMode();
             return;
           }
+          if (isAceOrTenUpcard(d1)) {
+            // 莊家明牌 10：不提供先拿 1 倍（Even Money 只對 A），但仍需補第二張牌判定莊家是否 BJ
+            lv.feedbackMsg = '玩家起手 Blackjack，莊家明牌為 10：確認莊家是否形成兩張牌 Blackjack...';
+            renderLiveMode();
+            await runDealerTurnAndDelayedSettlement(true);
+            return;
+          }
           lv.feedbackMsg = '玩家起手 Blackjack（莊家明牌非 A/10），直接賠付 1.5 倍！';
           await sleep(DELAY_SETTLE_BJ);
+          if (lv.roundGen !== gen) return;
           finalizeAndShowLiveSettlement(true);
           return;
         }
@@ -3450,6 +3474,7 @@
 
       async function runDealerTurnAndDelayedSettlement(playerNaturalBj) {
         const lv = state.live;
+        const gen = lv.roundGen;
         lv.phase = 'DEALER_TURN';
         lv.currentHelper = null;
         renderLiveMode();
@@ -3459,6 +3484,7 @@
           renderLiveMode();
           if (lv.dealerCards.length < 2) {
             await sleep(DELAY_DEALER);
+            if (lv.roundGen !== gen) return;
             lv.dealerCards.push(drawCardFromBJShoe());
             renderLiveMode();
           }
@@ -3469,6 +3495,7 @@
           renderLiveMode();
           lv.phase = 'PENDING_SETTLE';
           await sleep(DELAY_SETTLE_BJ);
+          if (lv.roundGen !== gen) return;
           finalizeAndShowLiveSettlement(true);
           return;
         }
@@ -3482,9 +3509,19 @@
             const ds = scoreHandBJ(lv.dealerCards);
             if (ds.total >= 17) break;
             await sleep(DELAY_DEALER);
+            if (lv.roundGen !== gen) return;
             lv.dealerCards.push(drawCardFromBJShoe());
             renderLiveMode();
           }
+        } else if (lv.insuranceBet > 0 && lv.dealerCards.length < 2) {
+          // 保險判定：玩家全爆／全投降時莊家雖不補到 17，仍須補恰 1 張第二張牌
+          // 判定是否為兩張牌 Blackjack，否則買了保險永遠拿不到應賠的保險金。
+          lv.feedbackMsg = '玩家已無有效手牌，莊家補第二張牌判定 Blackjack（保險判定）...';
+          renderLiveMode();
+          await sleep(DELAY_DEALER);
+          if (lv.roundGen !== gen) return;
+          lv.dealerCards.push(drawCardFromBJShoe());
+          renderLiveMode();
         }
 
         lv.phase = 'PENDING_SETTLE';
@@ -3492,6 +3529,7 @@
         renderLiveMode();
 
         await sleep(DELAY_SETTLE_BJ);
+        if (lv.roundGen !== gen) return;
         finalizeAndShowLiveSettlement(false);
       }
 
@@ -3618,9 +3656,15 @@
       async function handleLiveAction(action) {
         const lv = state.live;
         if (lv.phase !== 'PLAYER_TURN') return;
+        const gen = lv.roundGen;
 
         const hand = lv.hands[lv.activeHandIdx];
         if (!hand || hand.isDone) return;
+
+        // 先驗證合法性再記錄決策，避免非法動作留下「做了但沒執行」的紀錄污染準確率與 EV 統計
+        if (action === 'D' && (hand.cards.length !== 2 || hand.isSplitAce)) return;
+        if (action === 'P' && !canSplitHand(hand)) return;
+        if (action === 'R' && !canSurrenderHand(hand, lv.dealerCards[0], lv.hands)) return;
 
         const helperForLog = hand.cards.length >= 3 ? lv.currentHelper : null;
         recordLiveDecision(hand, action, helperForLog);
@@ -3630,6 +3674,7 @@
           lv.feedbackMsg = '補牌中...';
           renderLiveMode();
           await sleep(DELAY_PLAYER);
+          if (lv.roundGen !== gen) return;
 
           hand.cards.push(drawCardFromBJShoe());
           const sc = scoreHandBJ(hand.cards);
@@ -3653,7 +3698,6 @@
         }
 
         if (action === 'D') {
-          if (hand.cards.length !== 2 || hand.isSplitAce) return;
           lv.phase = 'DEALING_ANIM';
           const extraWager = hand.wager;
           hand.wager += extraWager;
@@ -3663,6 +3707,7 @@
           renderLiveMode();
 
           await sleep(DELAY_PLAYER);
+          if (lv.roundGen !== gen) return;
           hand.cards.push(drawCardFromBJShoe());
           hand.isDone = true;
           renderLiveMode();
@@ -3672,7 +3717,6 @@
         }
 
         if (action === 'P') {
-          if (!canSplitHand(hand)) return;
           lv.phase = 'DEALING_ANIM';
           const splittingAces = hand.cards[0].rank === 'A';
           const cA = hand.cards[0];
@@ -3690,10 +3734,12 @@
           renderLiveMode();
 
           await sleep(DELAY_PLAYER);
+          if (lv.roundGen !== gen) return;
           lv.hands[0].cards.push(drawCardFromBJShoe());
           renderLiveMode();
 
           await sleep(DELAY_PLAYER);
+          if (lv.roundGen !== gen) return;
           lv.hands[1].cards.push(drawCardFromBJShoe());
 
           if (splittingAces) {
@@ -3710,8 +3756,6 @@
         }
 
         if (action === 'R') {
-          const dUp = lv.dealerCards[0];
-          if (!canSurrenderHand(hand, dUp, lv.hands)) return;
           hand.isSurrendered = true;
           hand.isDone = true;
           await advanceToNextHandOrDealer();
@@ -3734,6 +3778,8 @@
 
         dom.topBetDecBtn.disabled = !isBetting;
         dom.topBetIncBtn.disabled = !isBetting;
+        // 結算／重洗只在下注階段或已結算時可用，發牌／行動／莊家回合中禁用，避免重洗撞上進行中的 async 流程
+        dom.settleModalBtn.disabled = !(lv.phase === 'BETTING' || lv.phase === 'SETTLED');
 
         const isActiveView = state.activeGame === 'bj' && state.bjMode === 'live';
 
@@ -3872,6 +3918,8 @@
 
       function openLiveSummaryModal() {
         const lv = state.live;
+        // 只在下注階段或已結算時可開總結 modal，發牌／行動／莊家回合中不允許（避免重洗競態）
+        if (lv.phase !== 'BETTING' && lv.phase !== 'SETTLED') return;
         const avgExtraEdgePct = lv.totalTurnover > 0 ? (lv.evLossUnits / lv.totalTurnover) * 100 : 0;
         const actualHouseEdge = BASE_MACAU_HOUSE_EDGE + avgExtraEdgePct;
         const accRate = lv.totalDecisions > 0 ? Math.round((lv.optimalDecisions / lv.totalDecisions) * 100) : 100;
@@ -3915,6 +3963,9 @@
 
       function resetLiveSessionAndReshuffle() {
         const lv = state.live;
+        // 只在下注階段或已結算時可重洗；進行中的局（發牌／行動／莊家回合／待結算）不允許，避免撞上 async 流程
+        if (lv.phase !== 'BETTING' && lv.phase !== 'SETTLED') return;
+        lv.roundGen += 1; // 使進行中的 async 在下一個 await 後中止
         lv.shoe = buildShuffledDecks(6);
         lv.totalTurnover = 0;
         lv.totalNet = 0;
@@ -3978,6 +4029,7 @@
         let logicalCol = -1;
         let curRow = 0;
         let curCol = 0;
+        let maxUsedCol = -1; // 已使用的最右欄：換邊新列一律取此值 +1
 
         for (const item of history) {
           if (item.winner === 'T') {
@@ -3995,10 +4047,15 @@
             if (curRow + 1 < rows && !grid[curRow + 1][curCol]) {
               curRow += 1;
             } else {
-              curCol += 1;
+              // 長龍滿 6 格轉向：沿底行向右，同步更新 logicalCol / maxUsedCol；
+              // 若底行目標格已被佔用則繼續向右找空格，避免覆寫
+              let nextCol = curCol + 1;
+              while (nextCol < cols && grid[rows - 1][nextCol]) nextCol += 1;
+              curCol = nextCol;
+              logicalCol = curCol;
             }
           } else {
-            logicalCol += 1;
+            logicalCol = maxUsedCol + 1;
             while (logicalCol < cols && grid[0][logicalCol]) {
               logicalCol += 1;
             }
@@ -4015,10 +4072,11 @@
             bPair: item.bPair,
             bankerSix: item.bankerSix
           };
+          if (curCol > maxUsedCol) maxUsedCol = curCol;
           lastNonTie = item.winner;
         }
 
-        return { grid, rows, cols };
+        return { grid, rows, cols, maxUsedCol };
       }
 
       function renderRoadsIntoContainers(beadEl, bigEl, colCount) {
@@ -4040,11 +4098,14 @@
         }
         beadEl.innerHTML = beadHtml;
 
-        const nonTieList = hist.filter(h => h.winner !== 'T');
-        const slicedHistory = nonTieList.length > colCount * 2
-          ? hist.slice(-colCount * 3)
-          : hist;
-        const { grid, rows, cols } = buildBigRoadMatrix(slicedHistory, colCount);
+        // 大路：先以完整歷史建路，再捨棄最左邊的欄、保留最右 colCount 欄，
+        // 確保顯示的是最新結果（舊寫法按筆數截取再重建，交替勝負時會丟棄最新局）。
+        // 以 maxUsedCol 對齊已用範圍再切片，避免寬度餘量造成右側出現空欄。
+        const nonTieCount = hist.filter(h => h.winner !== 'T').length;
+        const { grid: fullGrid, rows, maxUsedCol } = buildBigRoadMatrix(hist, Math.max(colCount, nonTieCount));
+        const startCol = Math.max(0, maxUsedCol + 1 - colCount);
+        const grid = fullGrid.map(row => row.slice(startCol, startCol + colCount));
+        const cols = colCount;
 
         let bigHtml = '';
         for (let c = 0; c < cols; c++) {
@@ -4334,6 +4395,7 @@
       async function executeBaccLiveRound() {
         const bl = state.baccLive;
         if (bl.phase !== 'BETTING') return;
+        const gen = bl.roundGen;
 
         const totalBet = getBaccTotalRoundBet();
         if (totalBet <= 0) {
@@ -4370,14 +4432,17 @@
         bl.playerCards.push(drawCardFromBaccShoe());
         renderBaccLiveMode();
         await sleep(DELAY_OPENING);
+        if (bl.roundGen !== gen) return;
 
         bl.bankerCards.push(drawCardFromBaccShoe());
         renderBaccLiveMode();
         await sleep(DELAY_OPENING);
+        if (bl.roundGen !== gen) return;
 
         bl.playerCards.push(drawCardFromBaccShoe());
         renderBaccLiveMode();
         await sleep(DELAY_OPENING);
+        if (bl.roundGen !== gen) return;
 
         bl.bankerCards.push(drawCardFromBaccShoe());
         renderBaccLiveMode();
@@ -4393,6 +4458,7 @@
           bl.feedbackMsg = `${natText}！依例牌規則雙方不補牌，直接比點結算中...`;
           renderBaccLiveMode();
           await sleep(DELAY_SETTLE_BACC);
+          if (bl.roundGen !== gen) return;
           settleBaccLiveRound();
           return;
         }
@@ -4403,6 +4469,7 @@
           bl.feedbackMsg = `閒家起手 ${pPts} 點（≤5 點），依規則閒家補第 3 張牌...`;
           renderBaccLiveMode();
           await sleep(DELAY_PLAYER);
+          if (bl.roundGen !== gen) return;
           playerThirdCard = drawCardFromBaccShoe();
           bl.playerCards.push(playerThirdCard);
           pPts = scoreHandBacc(bl.playerCards);
@@ -4411,6 +4478,7 @@
           bl.feedbackMsg = `閒家起手 ${pPts} 點（6~7 點停牌），判定莊家 ${bPts} 點...`;
           renderBaccLiveMode();
           await sleep(500);
+          if (bl.roundGen !== gen) return;
         }
 
         // 莊家第 3 張補牌判定
@@ -4427,6 +4495,7 @@
             : `閒家停牌，莊家 ${bPts} 點（≤5 點）補第 3 張牌...`;
           renderBaccLiveMode();
           await sleep(DELAY_PLAYER);
+          if (bl.roundGen !== gen) return;
           bl.bankerCards.push(drawCardFromBaccShoe());
           bPts = scoreHandBacc(bl.bankerCards);
           renderBaccLiveMode();
@@ -4436,11 +4505,14 @@
         }
 
         await sleep(DELAY_SETTLE_BACC);
+        if (bl.roundGen !== gen) return;
         settleBaccLiveRound();
       }
 
       function settleBaccLiveRound() {
         const bl = state.baccLive;
+        // 防禦：只有發牌中的局才能結算，重洗後 phase 已回 BETTING，舊局不得再結算
+        if (bl.phase !== 'DEALING') return;
         const pPts = scoreHandBacc(bl.playerCards);
         const bPts = scoreHandBacc(bl.bankerCards);
         const pPair = isBaccPair(bl.playerCards);
@@ -4554,6 +4626,8 @@
         const bl = state.baccLive;
         const remCards = Array.isArray(bl.shoe) ? bl.shoe.length : 0;
         const isNoComm = bl.commissionMode === 'no_comm';
+        // 結算／重洗只在下注階段或已結算時可用，發牌中禁用，避免重洗撞上進行中的 async 流程
+        dom.baccSettleModalBtn.disabled = !(bl.phase === 'BETTING' || bl.phase === 'SETTLED');
 
         dom.baccShoeBadge.textContent = `8副(416) · 剩${remCards}`;
         dom.baccCommBadge.textContent = isNoComm ? '免傭(6點賠0.5)' : '標準抽水 5%';
@@ -4713,6 +4787,8 @@
 
       function openBaccLiveSummaryModal() {
         const bl = state.baccLive;
+        // 只在下注階段或已結算時可開總結 modal，發牌中不允許（避免重洗競態）
+        if (bl.phase !== 'BETTING' && bl.phase !== 'SETTLED') return;
         const st = bl.spotTurnover;
 
         const rows = [
@@ -4766,6 +4842,11 @@
 
       function resetBaccLiveSessionAndReshuffle() {
         const bl = state.baccLive;
+        // 只在下注階段或已結算時可重洗；發牌中不允許，避免舊局在新 session 幽靈結算
+        if (bl.phase !== 'BETTING' && bl.phase !== 'SETTLED') return;
+        bl.roundGen += 1; // 使進行中的 async 在下一個 await 後中止
+        // 清除本局注碼（lastBets 保留供「重複上局」使用），避免舊注碼污染新局結算
+        bl.bets = { player: 0, banker: 0, tie: 0, pPair: 0, bPair: 0 };
         bl.totalTurnover = 0;
         bl.totalNet = 0;
         bl.spotTurnover = { bankerStd: 0, bankerNoComm: 0, player: 0, tie: 0, pPair: 0, bPair: 0 };
